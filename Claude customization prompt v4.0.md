@@ -29,7 +29,7 @@ Check the repository root for:
 - `.claude/hooks/verify.sh` and `.claude/hooks/guard-git.sh`
 - `.claude/agents/reviewer.md` and `.claude/agents/docs.md`
 - `.gitattributes`
-- `.github/workflows/` (is there any CI?) and `.github/copilot-instructions.md` (read for context only; do not modify)
+- `.github/workflows/` (is there any CI?) and any Copilot files (`.github/copilot-instructions.md`, `.github/instructions/`, `.github/prompts/`, `.github/agents/`): read them for repo-specific facts only; do not modify them
 
 Also look, read-only, at the GitHub side. Each of these may fail or be denied; if so, write "unknown" and move on:
 - `git remote get-url origin` (is it GitHub?) and `git symbolic-ref --short refs/remotes/origin/HEAD` (default branch)
@@ -479,7 +479,8 @@ Look for:
 - Old spec, plan, and review folders: `.github/docs/subagent_docs/`, `docs/specs/`, `docs/plans/`, `docs/reviews/`, `specs/`, `plans/`, and files named like `*_spec.md`, `*_review.md`, `*_plan.md`
 - Local tickets and scratch notes from workflow skills: `.scratch/`, `.tickets/`, `issues/`, `TODO.md` task lists that duplicate GitHub issues
 - Backups and old copies: `*.bak`, `CLAUDE.old.md`, `AGENTS.old.md`, `.claude/settings.json.bak`
-- Old agent or rules files nothing refers to any more: other files under `.claude/agents/`, `.claude/commands/`, or `.claude/hooks/` that this prompt did not create, and `.github/copilot-instructions.md` if it contradicts `AGENTS.md`
+- GitHub Copilot files. The user no longer uses Copilot, so these are clutter: `.github/copilot-instructions.md`, `.github/instructions/`, `.github/prompts/`, `.github/agents/`, `.github/chatmodes/`, and `.github/copilot-setup-steps.yml`. Before listing them as "safe to delete", check they hold no repo-specific fact missing from `AGENTS.md` (read them in Step 0 for this); if one does, carry the fact into `AGENTS.md` and say so. Leave `.github/workflows/` alone: it is CI, not Copilot.
+- Old agent or rules files nothing refers to any more: other files under `.claude/agents/`, `.claude/commands/`, or `.claude/hooks/` that this prompt did not create
 - Anything the old instruction files told agents to create or keep up to date (check the old text from Step 1)
 
 For each item found, give the path, one plain sentence on what it was for, and one of: "safe to delete" (nothing refers to it), "check first" (something refers to it, or it holds notes that might still matter), or "keep" (the new setup uses it). Check with `git grep -n "<name>"` before choosing. Say which items are tracked by git (deleting them is recoverable) and which are untracked (deleting them is not). If you find nothing, write "no clutter found".
