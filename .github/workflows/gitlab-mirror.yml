@@ -18,5 +18,7 @@ jobs:
       - name: Push to GitLab
         run: |
           git remote add gitlab https://oauth2:${{ secrets.GITLAB_TOKEN }}@gitlab.com/VictoryTek/copilot-instructions.git
-          git push gitlab --all
-          git push gitlab --tags
+          # GitHub is the source of truth: force so history rewrites on GitHub
+          # (e.g. amended/force-pushed commits) don't leave the mirror stuck.
+          git push gitlab --all --force
+          git push gitlab --tags --force
