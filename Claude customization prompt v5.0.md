@@ -360,7 +360,7 @@ join() {
   p="${p/#\~/$HOME}"
   p="${p//\$\{CLAUDE_PROJECT_DIR\}/$PWD}"; p="${p//\$CLAUDE_PROJECT_DIR/$PWD}"
   p="${p//\$\{HOME\}/$HOME}"; p="${p//\$HOME/$HOME}"
-  case "$p" in /*) printf '%s' "$p" ;; *) printf '%s/%s' "$1" "$p" ;; esac
+  case "$p" in /*|[A-Za-z]:*) printf '%s' "$p" ;; *) printf '%s/%s' "$1" "$p" ;; esac
 }
 
 # Blocks when <dir> is a checkout of this repository that is on the default branch.
