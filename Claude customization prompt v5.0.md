@@ -37,7 +37,7 @@ Check the repository root for:
 Also look, read-only, at the GitHub side. Each of these may fail or be denied; if so, write "unknown" and move on:
 - `git remote get-url origin` (is it GitHub?) and `git symbolic-ref --short refs/remotes/origin/HEAD` (default branch)
 - `gh auth status`
-- `gh repo view --json isPrivate,isFork,defaultBranchRef` (is this a fork? if so, say so in the report; every `gh issue` and `gh pr` command must then carry `-R <owner>/<repo>` of origin)
+- `gh repo view <owner>/<repo> --json isPrivate,isFork,defaultBranchRef,deleteBranchOnMerge`, naming origin's repository (is this a fork? if so, say so in the report; every `gh issue` and `gh pr` command must then carry `-R <owner>/<repo>` of origin)
 - `gh api repos/{owner}/{repo}/rules/branches/<default-branch>` (branch rules; an empty list means none)
 
 Then state in one line which mode applies (FRESH or UPDATE) and what already exists.
@@ -533,6 +533,7 @@ echo "lines: $(wc -l < "$f")"
      - the repository has CI (a workflow that runs build and tests on pull requests). With no CI, the agent stops at an open pull request, because the merge rule needs green checks.
      - the default branch has rules on GitHub. If missing, tell the user to add them once under Settings → Rules → Rulesets: protect the default branch, require a pull request, require the CI check to pass, block force pushes and deletion, and leave the bypass list empty. Say why: the agent uses the user's own login, which is an owner, and owners skip branch rules unless the bypass list is empty. On a free plan, rules for private repositories are not available; public repositories have them. The guard hook still works either way.
      - the repository's allowed merge method includes squash merging (Settings → General → Pull Requests)
+     - merged branches are deleted automatically (`deleteBranchOnMerge`). If missing, tell the user to tick "Automatically delete head branches" under Settings → General → Pull Requests; without it, merges made outside `gh pr merge --delete-branch` leave the branch on GitHub.
    - **Leftover clutter:** the Step 12b list, or "no clutter found". End it with one line: "Tell me which of these to delete, or delete them yourself."
    - **Needs your input:** placeholders you could not fill because the information is not in the repo
    - **Self-check:** the output of Step 13
