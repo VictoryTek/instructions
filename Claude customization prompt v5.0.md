@@ -37,7 +37,7 @@ Check the repository root for:
 Also look, read-only, at the GitHub side. Each of these may fail or be denied; if so, write "unknown" and move on:
 - `git remote get-url origin` (is it GitHub?) and `git symbolic-ref --short refs/remotes/origin/HEAD` (default branch)
 - `gh auth status`
-- `gh repo view --json isPrivate,isFork,defaultBranchRef,deleteBranchOnMerge` (is this a fork? if so, say so in the report; every `gh issue` and `gh pr` command must then carry `-R <owner>/<repo>` of origin)
+- `gh repo view <owner>/<repo> --json isPrivate,isFork,defaultBranchRef,deleteBranchOnMerge`, naming origin's repository (is this a fork? if so, say so in the report; every `gh issue` and `gh pr` command must then carry `-R <owner>/<repo>` of origin)
 - `gh api repos/{owner}/{repo}/rules/branches/<default-branch>` (branch rules; an empty list means none)
 
 Then state in one line which mode applies (FRESH or UPDATE) and what already exists.
