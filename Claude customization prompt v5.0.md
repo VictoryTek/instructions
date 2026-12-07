@@ -4,9 +4,9 @@ I am providing you with an agent-instructions template (`AGENTS.md`).
 Your task: Customize it for THIS repository without changing its logic, structure, rules, or workflow.
 You must also write a small `CLAUDE.md` that imports it, and create (or update) `.claude/settings.json`, a `.claude/hooks/verify.sh` Stop hook, a `.claude/hooks/guard-git.sh` PreToolUse hook, a `.claude/agents/reviewer.md` review subagent, a `.claude/agents/docs.md` documentation-lookup subagent, and a `.gitattributes` line for shell scripts.
 
-The generic workflow (research, plan, branch, verify, Sol review, preflight, reviewer, pull request, merge, commit text, git and GitHub rules) lives in the user-level `ship` skill, not in this template. VexOS installs it for every agent: `~/.claude/skills/ship` for Claude Code, `~/.agents/skills/ship` for Codex, opencode and others. `AGENTS.md` holds only what is specific to this repository, plus the tiers and a pointer to the skill. This prompt does not create the skill. Because a written rule is only advice, the dangerous parts are enforced by a hook, and GitHub's own branch rules should back them up.
+The generic workflow (research, plan, branch, verify, Sol review, preflight, reviewer, pull request, merge, commit text, git and GitHub rules) lives in the user-level `land` skill, not in this template. VexOS installs it for every agent: `~/.claude/skills/land` for Claude Code, `~/.agents/skills/land` for Codex, opencode and others. `AGENTS.md` holds only what is specific to this repository, plus the tiers and a pointer to the skill. This prompt does not create the skill. Because a written rule is only advice, the dangerous parts are enforced by a hook, and GitHub's own branch rules should back them up.
 
-What changed from v4.x: the "How to work" sections (Done means verified, Git and GitHub, Review findings, Outside the repository, Do not guess state, Workflow skills, Research before changing, Communication, Commit and PR text) moved out of `AGENTS.md` into the `ship` skill and the user's own global `CLAUDE.md`. Unused constraint lines are deleted instead of filled with "None identified".
+What changed from v4.x: the "How to work" sections (Done means verified, Git and GitHub, Review findings, Outside the repository, Do not guess state, Workflow skills, Research before changing, Communication, Commit and PR text) moved out of `AGENTS.md` into the `land` skill and the user's own global `CLAUDE.md`. Unused constraint lines are deleted instead of filled with "None identified".
 
 This prompt works in two modes:
 - **FRESH**: the repository has no `AGENTS.md` and no `CLAUDE.md`. Build both from the template.
@@ -14,7 +14,7 @@ This prompt works in two modes:
 
 The goal is a short `AGENTS.md` that holds only what an agent cannot work out from the code, with anything that must always happen enforced by settings and hooks instead of prose.
 
-**Before anything else, check the template.** The template pasted at the bottom must be the v5.0 template: it starts with `# AGENTS.md`, the next line contains `**[PROJECT_NAME]**`, and it has the sections `## Commands`, `## Repository`, `## Forbidden commands`, and `## How to work`, plus the pointer to the `ship` skill (the phrase `skill before the first edit`) and the line `Merge policy:`. If it starts with `# CLAUDE.md`, contains "Universal (all repositories)", "Orchestrating Agent", "PHASE 1", "Standard Workflow", or a "### Git and GitHub" heading, or lacks any of those sections, it is an outdated template. STOP, tell the user the template is out of date, and do not write any files.
+**Before anything else, check the template.** The template pasted at the bottom must be the v5.0 template: it starts with `# AGENTS.md`, the next line contains `**[PROJECT_NAME]**`, and it has the sections `## Commands`, `## Repository`, `## Forbidden commands`, and `## How to work`, plus the pointer to the `land` skill (the phrase `skill before the first edit`) and the line `Merge policy:`. If it starts with `# CLAUDE.md`, contains "Universal (all repositories)", "Orchestrating Agent", "PHASE 1", "Standard Workflow", or a "### Git and GitHub" heading, or lacks any of those sections, it is an outdated template. STOP, tell the user the template is out of date, and do not write any files.
 
 If the template passes, make the first line of your reply exactly: `Prompt v5.0, template v5.0 confirmed.` This lets the user see at a glance that the right files were pasted.
 
@@ -31,7 +31,7 @@ Check the repository root for:
 - `.claude/hooks/verify.sh` and `.claude/hooks/guard-git.sh`
 - `.claude/agents/reviewer.md` and `.claude/agents/docs.md`
 - `.gitattributes`
-- `~/.claude/skills/ship/SKILL.md` and `~/.agents/skills/ship/SKILL.md` (is the `ship` skill installed for each agent?)
+- `~/.claude/skills/land/SKILL.md` and `~/.agents/skills/land/SKILL.md` (is the `land` skill installed for each agent?)
 - `.github/workflows/` (is there any CI?) and any Copilot files (`.github/copilot-instructions.md`, `.github/instructions/`, `.github/prompts/`, `.github/agents/`): read them for repo-specific facts only; do not modify them
 
 Also look, read-only, at the GitHub side. Each of these may fail or be denied; if so, write "unknown" and move on:
@@ -54,7 +54,7 @@ Read every existing instruction file (`CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.
 **A. Keep (repo-specific content).** Carry this into the new `AGENTS.md`, in the original author's wording:
 - Project name, type, languages, frameworks, package managers
 - Build, test, and preflight commands that still exist in the repo (check them against `package.json`, `Makefile`, `flake.nix`, `Cargo.toml`, CI config, etc.; if a command is no longer there, do not carry it over and list it as stale in the report)
-- Project-specific FORBIDDEN COMMANDS and their reasons (git entries are replaced by the `ship` skill and the guard hook)
+- Project-specific FORBIDDEN COMMANDS and their reasons (git entries are replaced by the `land` skill and the guard hook)
 - Resource constraints, key directories, architecture notes, special constraints
 - Any repo-specific rule, convention, or gotcha an agent could not work out from the code. Put these under **Project-specific rules**.
 - Repo-specific research rules: required documentation sources, libraries or APIs that must always be looked up, version-pinning notes. Put these under **Project-specific rules** too.
@@ -62,11 +62,11 @@ Read every existing instruction file (`CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.
 - If an old file points to rules in another repository or file ("same rules as X's CLAUDE.md"), do not carry the pointer over. An agent in this repo cannot read the other file. Keep only the repo-specific parts, written out in full, and list the pointer as dropped in the report.
 - If `AGENTS.md` existed for other tools (Codex, Cursor, Copilot) and holds facts the old `CLAUDE.md` lacks, merge them in as group A content.
 
-**B. Replace (generic workflow content and old git rules).** Discard the old version's generic process; the template's tiers and the `ship` skill replace it. This includes old phase definitions, scoring tables, spec/review file requirements, generic engineering principles, old review rules, every v4.x "How to work" section other than the tiers and the merge policy line (Done means verified, Git and GitHub, Review findings, Outside the repository, Do not guess state, Workflow skills, Research before changing, Communication, Commit and PR text), and these v3 rules: "never run git add / commit / push / stash", "the commit message is what the user runs", "one combined commit message for the user to paste", "GitHub issues and pull requests count as outside the repository", "specs and tickets are kept as local files", "skip a skill's branch, commit, or pull request steps". The same goes for the v4.0 rule "Reversible work (branches, commits, issues, pull requests) proceeds without asking". The old generic research requirement ("research before implementing", "use Context7") is replaced by the `ship` skill's research step; do not carry it over as a second copy. Do not delete files the old workflow created; Step 12b lists them for the user.
+**B. Replace (generic workflow content and old git rules).** Discard the old version's generic process; the template's tiers and the `land` skill replace it. This includes old phase definitions, scoring tables, spec/review file requirements, generic engineering principles, old review rules, every v4.x "How to work" section other than the tiers and the merge policy line (Done means verified, Git and GitHub, Review findings, Outside the repository, Do not guess state, Workflow skills, Research before changing, Communication, Commit and PR text), and these v3 rules: "never run git add / commit / push / stash", "the commit message is what the user runs", "one combined commit message for the user to paste", "GitHub issues and pull requests count as outside the repository", "specs and tickets are kept as local files", "skip a skill's branch, commit, or pull request steps". The same goes for the v4.0 rule "Reversible work (branches, commits, issues, pull requests) proceeds without asking". The old generic research requirement ("research before implementing", "use Context7") is replaced by the `land` skill's research step; do not carry it over as a second copy. Do not delete files the old workflow created; Step 12b lists them for the user.
 
 **C. Drop as derivable.** Do not carry over lines that only restate what an agent can read from the code or already does by default: file-by-file descriptions, standard language conventions, "write clean code", detailed API documentation. List what you dropped in the report. If you are unsure whether a rule is derivable, keep it.
 
-**D. Conflicts.** If an old repo-specific rule contradicts the template or the `ship` skill (for example "always write a spec file", "commit directly to main", "never open pull requests"), the template and skill win; list the old rule in the report so the user can decide. If the old file had a stricter research rule than the skill, list it in the report.
+**D. Conflicts.** If an old repo-specific rule contradicts the template or the `land` skill (for example "always write a spec file", "commit directly to main", "never open pull requests"), the template and skill win; list the old rule in the report so the user can decide. If the old file had a stricter research rule than the skill, list it in the report.
 
 If an existing `AGENTS.md` or `CLAUDE.md` is untracked or has uncommitted changes (`git status --porcelain <file>`), save a copy as `<file>.bak` before overwriting it. If it is tracked and clean, git already holds the old version; no backup is needed.
 
@@ -102,7 +102,7 @@ Fill in:
 
 ### Step 5. Fill in the Forbidden commands section
 
-The template's Forbidden commands section holds project-specific commands only. Git and GitHub limits live in the `ship` skill and in the guard hook; do not add them here.
+The template's Forbidden commands section holds project-specific commands only. Git and GitHub limits live in the `land` skill and in the guard hook; do not add them here.
 
 For each build or test command you would normally add, assess whether it is structurally unsafe:
   a. Does it evaluate all project targets in parallel in a way that is known to cause failures?
@@ -142,7 +142,7 @@ Required content:
 - Add the hooks from Steps 7 and 7b. If a `Stop` or `PreToolUse` hook list already exists, append to it rather than replacing it. If an existing entry runs one of this prompt's hooks, replace that one entry with the one below.
 - The hooks run through `bash`, so they work without the executable bit. The Stop hook has a 600-second timeout so a cold dev shell or a full build is not cut off; the guard has 60 seconds because it may call `gh`.
 
-Do not add `git push` or any `gh` command that writes to GitHub (`gh issue create`/`edit`/`comment`/`close`, `gh pr create`/`ready`/`comment`/`merge`) to `allow` or to `ask`. Left unlisted, Claude Code prompts for them in its default mode, which backs up the `ship` skill's ask-first rule, while the user's chosen permission mode can still let an `/implement-spec` run go unattended up to its ready pull request. Mention this in the report.
+Do not add `git push` or any `gh` command that writes to GitHub (`gh issue create`/`edit`/`comment`/`close`, `gh pr create`/`ready`/`comment`/`merge`) to `allow` or to `ask`. Left unlisted, Claude Code prompts for them in its default mode, which backs up the `land` skill's ask-first rule, while the user's chosen permission mode can still let an `/implement-spec` run go unattended up to its ready pull request. Mention this in the report.
 
 Example structure:
 ```json
@@ -253,7 +253,7 @@ Rules for this step:
 - If it exists and does contain that line (from this or an earlier version of this prompt), update it in place.
 - Also try `chmod +x` on it. If that fails (for example on Windows), say so; the `bash` invocation in Step 6 means it still runs.
 - If the repository is not a git repository, still create the file but tell the user the hook only checks repositories that use git.
-- Run the guard on the current machine. If it fails, say in the report that the hook will skip here and verification on this machine rests on the `ship` skill's verify step alone.
+- Run the guard on the current machine. If it fails, say in the report that the hook will skip here and verification on this machine rests on the `land` skill's verify step alone.
 - Run `bash -n .claude/hooks/verify.sh` and report the result.
 - If the repo is Windows-only, write an equivalent `.ps1` hook instead and adjust the `command` accordingly.
 
@@ -409,7 +409,7 @@ Rules for this step:
 
 ### Step 8b. Create the docs subagent `.claude/agents/docs.md`
 
-This subagent does the documentation lookups for the `ship` skill's research step on a cheaper model, so long documentation stays out of the main conversation. Write the file below. Customize one thing only: in the `tools` line, replace `mcp__context7__*` with `mcp__<server-name>__*` using the Context7 server name found in Step 6. If no Context7 server is configured, remove that entry from the line.
+This subagent does the documentation lookups for the `land` skill's research step on a cheaper model, so long documentation stays out of the main conversation. Write the file below. Customize one thing only: in the `tools` line, replace `mcp__context7__*` with `mcp__<server-name>__*` using the Context7 server name found in Step 6. If no Context7 server is configured, remove that entry from the line.
 
 ```markdown
 ---
@@ -452,7 +452,7 @@ Hooks in `.claude/settings.json`: the Stop hook runs the fast verify command; th
 
 ### Step 11. DO NOT modify
 
-- The "How to work" section: the tiers, the `ship` skill pointer, and the merge policy line
+- The "How to work" section: the tiers, the `land` skill pointer, and the merge policy line
 - The forbidden-commands enforcement wording
 - The Step 12b rule that clutter is only reported, never deleted
 - The hook texts in Steps 7 (except its substitutions) and 7b, the reviewer text in Step 8, the docs text in Step 8b (except the Context7 server name), and the CLAUDE.md pointer in Step 10
@@ -488,9 +488,9 @@ chk "no old phase or workflow headings" '! grep -qE "^## PHASE|Standard Workflow
 chk "has How to work section" 'grep -q "^## How to work" "$f"'
 chk "no v3 Universal git block" '! grep -q "Universal (all repositories)" "$f"'
 chk "no v4 workflow sections" '! grep -qE "^### (Git and GitHub|Review findings|Research before changing|Commit and PR text|Communication|Done means verified)" "$f"'
-chk "has ship skill pointer" 'grep -q "skill before the first edit" "$f"'
+chk "has land skill pointer" 'grep -q "skill before the first edit" "$f"'
 chk "has merge policy line" 'grep -q "^Merge policy:" "$f"'
-chk "ship skill installed" 'test -f "$HOME/.claude/skills/ship/SKILL.md" && test -f "$HOME/.agents/skills/ship/SKILL.md"'
+chk "land skill installed" 'test -f "$HOME/.claude/skills/land/SKILL.md" && test -f "$HOME/.agents/skills/land/SKILL.md"'
 chk "settings allow has no GitHub writes" '! command -v jq >/dev/null || ! jq -r ".permissions.allow[]?" .claude/settings.json | grep -qE "^Bash\(git push|^Bash\(gh (issue|pr) (create|edit|comment|close|ready|merge)"'
 chk "has the four sections" 'grep -q "^## Commands" "$f" && grep -q "^## Repository" "$f" && grep -q "^## Forbidden commands" "$f" && grep -q "^## How to work" "$f"'
 chk "no empty constraint lines" '! grep -qiE "^ *- [^:]*: *(none identified|n/a)\.? *$" "$f"'
@@ -525,8 +525,8 @@ echo "lines: $(wc -l < "$f")"
      - Whether a `.bak` was created
    - **Settings merge:** v4.0 `allow` entries removed (GitHub writes now prompt), v3 `deny` entries removed, anything removed from `allow` because of a conflict with `deny`, and whether `attribution` was added or an existing one kept
    - **Hooks and subagents:** created, updated, skipped, or left alone, and why. Give the verify guard you chose, whether it passes on this machine, the `bash -n` results, and the result of the Step 7b test lines.
-   - **Research tooling:** whether a Context7 MCP server is configured (and whether it was added to `allow`). If not, say that the `ship` skill's research step falls back to official docs through web search and fetch.
-   - **`ship` skill:** installed or missing at `~/.claude/skills/ship/SKILL.md` and `~/.agents/skills/ship/SKILL.md`. If missing, say that agents in this repo will stop at an open pull request until it is installed (on VexOS: `just rebuild`).
+   - **Research tooling:** whether a Context7 MCP server is configured (and whether it was added to `allow`). If not, say that the `land` skill's research step falls back to official docs through web search and fetch.
+   - **`land` skill:** installed or missing at `~/.claude/skills/land/SKILL.md` and `~/.agents/skills/land/SKILL.md`. If missing, say that agents in this repo will stop at an open pull request until it is installed (on VexOS: `just rebuild`).
    - **GitHub readiness:** write each of these as "ok", "missing", or "unknown", with one plain sentence on what to do:
      - `gh` is installed and logged in
      - whether this is a fork. If yes, remind the user that nothing is ever sent upstream by the agent; the guard enforces it.
@@ -536,7 +536,7 @@ echo "lines: $(wc -l < "$f")"
    - **Leftover clutter:** the Step 12b list, or "no clutter found". End it with one line: "Tell me which of these to delete, or delete them yourself."
    - **Needs your input:** placeholders you could not fill because the information is not in the repo
    - **Self-check:** the output of Step 13
-   - **Commit message:** one message covering every file this prompt created or changed, in the `ship` skill's commit format, with only the check lines that actually ran
+   - **Commit message:** one message covering every file this prompt created or changed, in the `land` skill's commit format, with only the check lines that actually ran
    - **Suggested next steps:** (1) run `/doctor`; (2) if you use Matt Pocock's skills, re-run `/setup-matt-pocock-skills` once in this repo and choose GitHub Issues, the default labels, and `AGENTS.md` when it asks which file to edit; (3) try the first change on a small task and watch the pull request; (4) if you have not already, run `/model opusplan` and save it as your default
 
 Do not run `git add`, `git commit`, `git push`, or `git stash`, and do not open a pull request, during this task. The first commit of this setup should be reviewed by the user. Leave the files for the user to review with `git diff` and commit themselves.
