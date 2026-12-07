@@ -72,6 +72,9 @@ for c in 'git branch -d x' 'git branch --delete x' 'git branch -d fix/a-f' \
 for c in 'git push https://github.com/other/r.git feat/x' 'git push git@github.com:other/r.git feat/x' \
          'git push ../other feat/x' 'git push upstream feat/x' 'git push -u upstream feat/x' \
          'git push --repo=https://github.com/other/r.git' \
+         'git push --repo=origin https://github.com/other/r.git feat/x' \
+         "echo 'a << b'
+git push upstream feat/x" \
          "cat >n <<E
 don't
 E

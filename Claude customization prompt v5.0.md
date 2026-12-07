@@ -122,7 +122,7 @@ Create `.claude/settings.json` at the repository root. If the file already exist
 - Keep every existing key and value (including any `env`, `model`, `hooks`, and MCP settings).
 - Keep every existing `allow` and `deny` entry, with three exceptions, each listed in the report:
   - Remove the v4.0 entries `Bash(git push:*)`, `Bash(gh issue create:*)`, `Bash(gh issue edit:*)`, `Bash(gh issue comment:*)`, `Bash(gh pr create:*)`, `Bash(gh pr ready:*)`, `Bash(gh pr comment:*)`, and `Bash(gh pr merge:*)` from `allow`, so Claude Code prompts before writing to GitHub.
-  - Remove `Bash(git checkout:*)` and `Bash(git worktree:*)` from `allow`: both can discard uncommitted work without asking.
+  - Remove `Bash(git checkout:*)` and `Bash(git worktree:*)` (also written `Bash(git checkout *)`, `Bash(git worktree *)`) from `allow`: both can discard uncommitted work without asking.
   - Remove the v3 entries listed below from `deny`, because they would stop the agent from doing its job. Leave any other `deny` entry alone.
   - `Bash(git add:*)`, `Bash(git commit:*)`, `Bash(git push:*)`, `Bash(git stash:*)`
   - `Bash(gh issue create:*)`, `Bash(gh issue edit:*)`, `Bash(gh issue close:*)`, `Bash(gh issue delete:*)`
@@ -320,14 +320,15 @@ fi
 segments="$(printf '%s\n' "$cmd" | awk '
   function word() { if (got) line = line (n++ ? "\037" : "") w; w = ""; got = 0 }
   function seg()  { word(); if (n) print line; line = ""; n = 0 }
-  tag != "" { l = $0; sub(/^\t+/, "", l); if (l == tag) tag = ""; next }
-  {
-    text = text $0 "\n"
-    if (match($0, /(^|[^<])<<-?[ \t]*[\\"\047]?[A-Za-z_][A-Za-z0-9_]*/)) {
-      tag = substr($0, RSTART, RLENGTH); sub(/^.*<<-?[ \t]*[\\"\047]?/, "", tag)
-    }
-  }
+  { L[NR] = $0 }
   END {
+    # Drop heredoc bodies. A "<<" with no closing line is ordinary text.
+    for (r = 1; r <= NR; r++) {
+      text = text L[r] "\n"
+      if (!match(L[r], /(^|[^<])<<-?[ \t]*[\\"\047]?[A-Za-z_][A-Za-z0-9_]*/)) continue
+      tag = substr(L[r], RSTART, RLENGTH); sub(/^.*<<-?[ \t]*[\\"\047]?/, "", tag)
+      for (e = r + 1; e <= NR; e++) { l = L[e]; sub(/^\t+/, "", l); if (l == tag) { r = e; break } }
+    }
     len = length(text)
     for (i = 1; i <= len; i++) {
       c = substr(text, i, 1)
@@ -388,8 +389,8 @@ check_git() {
     push)
       while [ $# -gt 0 ]; do
         case "$1" in
-          --repo=*) remote="${1#*=}"; break ;;
-          --repo) remote="${2-}"; break ;;
+          --repo=*) remote="${1#*=}" ;;
+          --repo) remote="${2-}"; shift ;;
           -o|--push-option|--receive-pack|--exec) shift ;;
           -*) ;;
           *\>|*\<) shift ;;
