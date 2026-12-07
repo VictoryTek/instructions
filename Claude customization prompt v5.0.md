@@ -120,8 +120,9 @@ For each build or test command you would normally add, assess whether it is stru
 
 Create `.claude/settings.json` at the repository root. If the file already exists, **merge into it instead of replacing it**:
 - Keep every existing key and value (including any `env`, `model`, `hooks`, and MCP settings).
-- Keep every existing `allow` and `deny` entry, with two exceptions, each listed in the report:
+- Keep every existing `allow` and `deny` entry, with three exceptions, each listed in the report:
   - Remove the v4.0 entries `Bash(git push:*)`, `Bash(gh issue create:*)`, `Bash(gh issue edit:*)`, `Bash(gh issue comment:*)`, `Bash(gh pr create:*)`, `Bash(gh pr ready:*)`, `Bash(gh pr comment:*)`, and `Bash(gh pr merge:*)` from `allow`, so Claude Code prompts before writing to GitHub.
+  - Remove `Bash(git checkout:*)` and `Bash(git worktree:*)` (also written `Bash(git checkout *)`, `Bash(git worktree *)`) from `allow`: both can discard uncommitted work without asking.
   - Remove the v3 entries listed below from `deny`, because they would stop the agent from doing its job. Leave any other `deny` entry alone.
   - `Bash(git add:*)`, `Bash(git commit:*)`, `Bash(git push:*)`, `Bash(git stash:*)`
   - `Bash(gh issue create:*)`, `Bash(gh issue edit:*)`, `Bash(gh issue close:*)`, `Bash(gh issue delete:*)`
@@ -135,7 +136,7 @@ Required content:
 - Do not add a `"model"` key. The `opusplan` choice is the user's personal setting. Keep an existing `"model"` value if there is one.
 - Do not add `"defaultMode"`. Keep an existing one.
 - Under `"permissions"`:
-  - `"allow"`: the safe build, test, and file read commands from Steps 3–5 that Claude will run repeatedly. Plus, so the workflow does not prompt on every step: `Bash(git status:*)`, `Bash(git log:*)`, `Bash(git diff:*)`, `Bash(git show:*)`, `Bash(git fetch:*)`, `Bash(git pull:*)`, `Bash(git add:*)`, `Bash(git commit:*)`, `Bash(git switch:*)`, `Bash(git checkout:*)`, `Bash(git branch:*)`, `Bash(git worktree:*)`, `Bash(gh issue list:*)`, `Bash(gh issue view:*)`, `Bash(gh pr list:*)`, `Bash(gh pr view:*)`, `Bash(gh pr diff:*)`, `Bash(gh pr checks:*)`, `Bash(gh run list:*)`, `Bash(gh run view:*)`, `Bash(gh run watch:*)`. Also add `"WebSearch"`, and, if a Context7 MCP server is already configured for this project or user (look in `.mcp.json`, existing settings, or `claude mcp list`), `"mcp__<server-name>"` (usually `mcp__context7`). If Context7 is not configured, do not add or install it; say so in the report.
+  - `"allow"`: the safe build, test, and file read commands from Steps 3–5 that Claude will run repeatedly. Plus, so the workflow does not prompt on every step: `Bash(git status:*)`, `Bash(git log:*)`, `Bash(git diff:*)`, `Bash(git show:*)`, `Bash(git fetch:*)`, `Bash(git pull:*)`, `Bash(git add:*)`, `Bash(git commit:*)`, `Bash(git switch:*)`, `Bash(git branch:*)`, `Bash(git worktree add:*)`, `Bash(git worktree list:*)`, `Bash(gh issue list:*)`, `Bash(gh issue view:*)`, `Bash(gh pr list:*)`, `Bash(gh pr view:*)`, `Bash(gh pr diff:*)`, `Bash(gh pr checks:*)`, `Bash(gh run list:*)`, `Bash(gh run view:*)`, `Bash(gh run watch:*)`. Also add `"WebSearch"`, and, if a Context7 MCP server is already configured for this project or user (look in `.mcp.json`, existing settings, or `claude mcp list`), `"mcp__<server-name>"` (usually `mcp__context7`). If Context7 is not configured, do not add or install it; say so in the report.
   - `"deny"`: every command from the Project-specific forbidden list, plus `Bash(rm -rf:*)`, `Bash(git push --force:*)`, `Bash(git push -f:*)`, `Bash(git reset --hard:*)`, `Bash(git clean:*)`, `Bash(git branch -D:*)`, `Bash(gh repo delete:*)`, and `Bash(gh pr merge --admin:*)`. These are a second layer; the hook in Step 7b is the main one, because a deny rule only matches commands that begin with exactly that text.
 - Use the pattern `"Bash(<command-prefix>:*)"` for each entry.
 - If a command appears in both `allow` and `deny`, remove it from `allow` (deny always wins) and mention it in the report.
@@ -259,7 +260,7 @@ Rules for this step:
 
 ### Step 7b. Create the git guard hook `.claude/hooks/guard-git.sh`
 
-This hook runs before every shell command Claude makes. It blocks force pushes, pushes to the default branch, commits while on the default branch, hard resets, forced cleans, `--no-verify`, repository deletion, pushes to any remote other than `origin`, `gh issue`/`gh pr` commands aimed at another repository (on a fork, `gh` aims at upstream unless `-R` names origin), changes to branch rules, and `gh pr merge` unless the review is recorded on the current commit and all checks are green. Write the file below exactly as shown, with LF line endings. Do not customize it.
+This hook runs before every shell command Claude makes. It blocks force pushes, pushes to the default branch, commits while on the default branch, hard resets, forced cleans, forced branch deletes and switches, `--no-verify`, repository deletion, pushes to any remote or URL other than `origin`, `gh issue`/`gh pr` commands aimed at another repository (on a fork, `gh` aims at upstream unless `-R` names origin), changes to branch rules, and `gh pr merge` unless the review is recorded on the current commit and all checks are green. Write the file below exactly as shown, with LF line endings. Do not customize it.
 
 ```bash
 #!/usr/bin/env bash
@@ -275,6 +276,12 @@ else
   cmd="$input"
 fi
 [ -z "$cmd" ] && exit 0
+# The directory the command runs in. In a worktree it differs from CLAUDE_PROJECT_DIR.
+if command -v jq >/dev/null 2>&1; then
+  cwd="$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)"
+else
+  cwd="$(printf '%s' "$input" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("cwd",""))' 2>/dev/null)"
+fi
 
 cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
 block() { echo "BLOCKED: $1" >&2; exit 2; }
@@ -282,11 +289,11 @@ block() { echo "BLOCKED: $1" >&2; exit 2; }
 # A command starts at the beginning of a line or after ; & | ( so quoted text
 # (commit messages, PR bodies) is not mistaken for a command.
 S='(^|[;&|(])[[:space:]]*'
-G="${S}git([[:space:]]+(-C|-c)[[:space:]]+[^[:space:]]+|[[:space:]]+--[a-z-]+=[^[:space:]]+)*[[:space:]]+"
+V="(\"[^\"]*\"|'[^']*'|[^[:space:]]+)"
+G="${S}git([[:space:]]+(-C|-c)[[:space:]]+$V|[[:space:]]+--[a-z-]+=[^[:space:]]+)*[[:space:]]+"
 has() { printf '%s\n' "$cmd" | grep -Eq -- "$1"; }
 
 def="$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')"
-cur="$(git branch --show-current 2>/dev/null)"
 
 if has "${G}push"; then
   has "${G}push[^;&|]*(--force|--mirror|--delete|[[:space:]]-[a-zA-Z]*f[a-zA-Z]*([[:space:]]|\$)|[[:space:]]\+[^[:space:]]|[[:space:]]:[^[:space:]])" \
@@ -294,16 +301,10 @@ if has "${G}push"; then
   names="main|master${def:+|$def}"
   has "${G}push[^;&|]*[[:space:]:/+]($names)([[:space:];&|]|\$)" \
     && block "never push to the default branch. Push your feature branch and open a pull request."
-  case "|main|master|$def|" in *"|$cur|"*) [ -n "$cur" ] && block "you are on the default branch ($cur). Create a feature branch first (git switch -c <type>/<short-name>).";; esac
-fi
-
-if has "${G}commit"; then
-  case "|main|master|$def|" in *"|$cur|"*) [ -n "$cur" ] && block "you are on the default branch ($cur). Create a feature branch first (git switch -c <type>/<short-name>).";; esac
 fi
 
 has "${G}reset[^;&|]*--hard"            && block "git reset --hard discards work. Ask the user."
 has "${G}clean[^;&|]*[[:space:]]-[a-zA-Z]*f" && block "git clean -f deletes untracked files. Ask the user."
-has "${G}branch[^;&|]*[[:space:]]-D"    && block "git branch -D force-deletes a branch. Use -d, or ask the user."
 has "${G}(checkout|restore)[[:space:]]+\\.([[:space:]]|\$)" && block "this discards all local edits. Ask the user."
 has "${G}(commit|push|merge|rebase)[^;&|]*--no-verify" && block "do not skip hooks (--no-verify)."
 has "${S}gh[[:space:]]+repo[[:space:]]+delete" && block "deleting a repository is not allowed."
@@ -314,42 +315,175 @@ if has "${S}gh[[:space:]]+api[^;&|]*(protection|rulesets)"; then
     && block "changing branch rules through the API is not allowed. Ask the user."
 fi
 
-# Forks: nothing goes to the upstream repository. Only origin (the user's own repo) is a target.
+# The checks below need real words, not patterns. Split the command into one line per
+# simple command, words separated by \037, quotes removed, heredoc bodies skipped.
+segments="$(printf '%s\n' "$cmd" | awk '
+  function word() { if (got) line = line (n++ ? "\037" : "") w; w = ""; got = 0 }
+  function seg()  { word(); if (n) print line; line = ""; n = 0 }
+  { L[NR] = $0 }
+  END {
+    # Drop heredoc bodies. A "<<" with no closing line is ordinary text.
+    for (r = 1; r <= NR; r++) {
+      text = text L[r] "\n"
+      if (!match(L[r], /(^|[^<])<<-?[ \t]*[\\"\047]?[A-Za-z_][A-Za-z0-9_]*/)) continue
+      tag = substr(L[r], RSTART, RLENGTH); sub(/^.*<<-?[ \t]*[\\"\047]?/, "", tag)
+      for (e = r + 1; e <= NR; e++) { l = L[e]; sub(/^\t+/, "", l); if (l == tag) { r = e; break } }
+    }
+    len = length(text)
+    for (i = 1; i <= len; i++) {
+      c = substr(text, i, 1)
+      if (q != "") {
+        if (c == q) q = ""
+        else if (c == "\\" && q == "\"") w = w substr(text, ++i, 1)
+        else w = w (c == "\n" ? " " : c)
+      }
+      else if (c == "\"" || c == "\047") { q = c; got = 1 }
+      else if (c == "\\") { d = substr(text, ++i, 1); if (d != "\n") { w = w d; got = 1 } }
+      else if (c == "#" && !got) { while (i < len && substr(text, i + 1, 1) != "\n") i++ }
+      else if (c == " " || c == "\t") word()
+      else if (c == "&" && (substr(text, i - 1, 1) == ">" || substr(text, i + 1, 1) == ">")) { w = w c; got = 1 }
+      else if (c == "(" || c == ")") { seg(); print c }
+      else if (c == ";" || c == "&" || c == "|" || c == "\n") seg()
+      else { w = w c; got = 1 }
+    }
+    seg()
+  }')"
+
 origin_url="$(git remote get-url origin 2>/dev/null)"
 slug="$(printf '%s' "$origin_url" | sed -E 's#^(git@[^:]+:|https?://[^/]+/|ssh://[^/]+/)##; s#\.git$##')"
-if has "${G}push"; then
-  for r in $(git remote 2>/dev/null); do
-    [ "$r" = origin ] && continue
-    has "${G}push[^;&|]*[[:space:]]$r([[:space:]]|\$)" \
-      && block "'$r' is not your own repository. Nothing is sent upstream unless the user does it by hand."
+repo_id() { git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }
+this_repo="$(repo_id .)"
+
+# join <base> <path>
+join() {
+  local p="$2"
+  p="${p/#\~/$HOME}"
+  p="${p//\$\{CLAUDE_PROJECT_DIR\}/$PWD}"; p="${p//\$CLAUDE_PROJECT_DIR/$PWD}"
+  p="${p//\$\{HOME\}/$HOME}"; p="${p//\$HOME/$HOME}"
+  case "$p" in /*|[A-Za-z]:*) printf '%s' "$p" ;; *) printf '%s/%s' "$1" "$p" ;; esac
+}
+
+# Blocks when <dir> is a checkout of this repository that is on the default branch.
+check_branch() {
+  [ -d "$1" ] || block "cannot tell which directory this runs in ($1). Use a literal path: git -C <path> ..."
+  [ "$(repo_id "$1")" = "$this_repo" ] || return 0
+  local cur; cur="$(git -C "$1" branch --show-current 2>/dev/null)"
+  [ -n "$cur" ] || return 0
+  case "|main|master|$def|" in *"|$cur|"*) block "you are on the default branch ($cur). Create a feature branch first (git switch -c <type>/<short-name>).";; esac
+}
+
+check_git() {
+  local d="$dir" a remote="" del="" force=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -C) d="$(join "$d" "${2-}")"; shift ;;
+      -c|--git-dir|--work-tree|--namespace) shift ;;
+      -*) ;;
+      *) break ;;
+    esac
+    shift
   done
-fi
-if has "${S}gh[[:space:]]+(pr|issue)[[:space:]]+(create|comment|edit|close|reopen|merge|ready)"; then
-  repo_arg="$(printf '%s\n' "$cmd" | grep -Eo -- '(-R|--repo)[ =][^[:space:]]+' | head -n1 | sed -E 's/^(-R|--repo)[ =]//')"
-  if [ -n "$repo_arg" ]; then
-    [ "$repo_arg" = "$slug" ] || block "target repo '$repo_arg' is not origin ($slug). Nothing is sent upstream unless the user does it by hand."
+  local sub="${1-}"; shift
+  case "$sub" in
+    commit) check_branch "$d" ;;
+    push)
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          --repo=*) remote="${1#*=}" ;;
+          --repo) remote="${2-}"; shift ;;
+          -o|--push-option|--receive-pack|--exec) shift ;;
+          -*) ;;
+          *\>|*\<) shift ;;
+          *\>*|*\<*) ;;
+          *) remote="$1"; break ;;
+        esac
+        shift
+      done
+      [ -z "$remote" ] || [ "$remote" = origin ] || [ "$remote" = "$origin_url" ] \
+        || block "'$remote' is not origin. Nothing is sent to another repository unless the user does it by hand."
+      check_branch "$d" ;;
+    branch)
+      for a in "$@"; do
+        case "$a" in
+          --delete) del=1 ;;
+          --force) force=1 ;;
+          --*) ;;
+          -*) [[ $a == *[dD]* ]] && del=1; [[ $a == *[fD]* ]] && force=1 ;;
+        esac
+      done
+      [ -n "$del" ] && [ -n "$force" ] && block "this force-deletes a branch. Use git branch -d, or ask the user." ;;
+    switch)
+      for a in "$@"; do
+        case "$a" in -f|--force|--discard-changes) block "this discards local edits. Ask the user." ;; esac
+      done ;;
+  esac
+}
+
+# Only origin is a target, and a merge needs a recorded review and green checks.
+check_gh() {
+  local repo="" auto="" args=()
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -R|--repo) repo="${2-}"; shift ;;
+      --repo=*) repo="${1#*=}" ;;
+      -R?*) repo="${1#-R}"; repo="${repo#=}" ;;
+      --admin|--admin=*) block "--admin bypasses the merge rules. Not allowed." ;;
+      --auto|--auto=true) auto=1 ;;
+      --body|--body-file|--subject|--title|--author-email|--match-head-commit) shift ;;
+      --*) ;;
+      -*[bFtA]) shift ;;
+      -*) ;;
+      *\>|*\<) shift ;;
+      *\>*|*\<*) ;;
+      *) args+=("$1") ;;
+    esac
+    shift
+  done
+  [[ "${args[0]-}" =~ ^(pr|issue)$ && "${args[1]-}" =~ ^(create|comment|edit|close|reopen|merge|ready)$ ]] || return 0
+  if [ -n "$repo" ]; then
+    [ "${repo#github.com/}" = "$slug" ] || block "target repo '$repo' is not origin ($slug). Nothing is sent upstream unless the user does it by hand."
   elif [ "$(gh repo view --json isFork --jq .isFork 2>/dev/null)" = "true" ]; then
     block "this repository is a fork, and gh would target the upstream repository. Add -R $slug to the command."
   fi
-fi
+  local sel="${args[2]-}"
+  case "$sel" in
+    *://*) [[ $sel == *"/$slug/"* ]] || block "'$sel' is not in origin ($slug)." ;;
+  esac
+  [ "${args[0]} ${args[1]}" = "pr merge" ] || return 0
 
-# Merge gate: review must be recorded on the current commit, and checks must be green.
-if has "${S}gh[[:space:]]+pr[[:space:]]+merge"; then
   command -v gh >/dev/null 2>&1 || block "gh is not installed, so the merge gate cannot run."
-  sel="$(printf '%s\n' "$cmd" | grep -Eo 'gh[[:space:]]+pr[[:space:]]+merge[[:space:]]+[0-9]+' | head -n1 | grep -Eo '[0-9]+$')"
-  head="$(gh pr view $sel ${slug:+-R $slug} --json headRefOid --jq '.headRefOid[0:7]' 2>/dev/null)"
+  local head files n out rc
+  head="$(gh pr view ${sel:+"$sel"} ${slug:+-R "$slug"} --json headRefOid --jq '.headRefOid[0:7]' 2>/dev/null)"
   [ -z "$head" ] && block "cannot read the pull request ($sel). Check 'gh auth status' and the PR number."
-  nondocs="$(gh pr diff $sel ${slug:+-R $slug} --name-only 2>/dev/null | grep -Evc '\.(md|txt)$')"
-  if [ "$nondocs" != "0" ]; then
-    n="$(gh pr view $sel ${slug:+-R $slug} --json comments --jq "[.comments[].body | select(startswith(\"Review: PASS $head\"))] | length" 2>/dev/null)"
+  # An unreadable or empty file list counts as code, so it needs a review.
+  if ! files="$(gh pr diff ${sel:+"$sel"} ${slug:+-R "$slug"} --name-only 2>/dev/null)" || [ -z "$files" ] \
+     || printf '%s\n' "$files" | grep -Evq '\.(md|txt)$'; then
+    n="$(gh pr view ${sel:+"$sel"} ${slug:+-R "$slug"} --json comments --jq "[.comments[].body | select(startswith(\"Review: PASS $head\"))] | length" 2>/dev/null)"
     [ "${n:-0}" -ge 1 ] || block "no independent review recorded for commit $head. Run the reviewer, fix findings, then post: gh pr comment $sel --body 'Review: PASS $head'"
   fi
-  if ! has '--auto'; then
-    out="$(gh pr checks $sel ${slug:+-R $slug} 2>&1)"; rc=$?
+  if [ -z "$auto" ]; then
+    out="$(gh pr checks ${sel:+"$sel"} ${slug:+-R "$slug"} 2>&1)"; rc=$?
     [ "$rc" -eq 0 ] || block "checks are not all green (exit $rc). Wait with 'gh pr checks $sel --watch' or fix the failure.
 $(printf '%s\n' "$out" | tail -n 15)"
   fi
-fi
+}
+
+# Walk the commands in order, following cd (a cd inside parentheses ends with them).
+dir="${cwd:-$PWD}"
+stack=()
+while IFS=$'\037' read -r -a w; do
+  while [[ "${w[0]-}" =~ ^([A-Za-z_][A-Za-z0-9_]*=.*|then|do|else|time|\{|!|\$)$ ]]; do w=("${w[@]:1}"); done
+  case "${w[0]-}" in
+    "(") stack+=("$dir") ;;
+    ")") [ ${#stack[@]} -gt 0 ] && { top=$((${#stack[@]} - 1)); dir="${stack[$top]}"; unset "stack[$top]"; } ;;
+    cd)
+      to="$HOME"
+      for a in "${w[@]:1}"; do case "$a" in -?*|--) ;; *) to="$a"; break ;; esac; done
+      dir="$(join "$dir" "$to")" ;;
+    git) check_git "${w[@]:1}" ;;
+    gh) check_gh "${w[@]:1}" ;;
+  esac
+done <<<"$segments"
 exit 0
 ```
 
@@ -362,7 +496,7 @@ Rules for this step:
   # expect 0
   t 'git status'; t 'git log --oneline'; t 'gh pr view 1'
   # expect 2
-  t 'git push --force origin x'; t 'git push upstream x'; t 'git push origin main'; t 'git reset --hard HEAD~1'; t 'git commit --no-verify -m x'; t 'gh pr merge 1 --admin'
+  t 'git push --force origin x'; t 'git push upstream x'; t 'git push https://example.com/a/b.git x'; t 'git branch --delete --force x'; t 'git switch -f x'; t 'git push origin main'; t 'git reset --hard HEAD~1'; t 'git commit --no-verify -m x'; t 'gh pr merge 1 --admin'
   ```
   If you are currently on the default branch, `git push` and `git commit` are also blocked by design; do not run the test commands that need a feature branch.
 - The hook needs `gh` installed and logged in only for the merge gate. If `gh` is missing, merges are blocked, which is the safe outcome. Say so in the report.
@@ -494,6 +628,7 @@ chk "land skill installed" 'test -f "$HOME/.claude/skills/land/SKILL.md" && test
 chk "settings allow has no GitHub writes" '! command -v jq >/dev/null || ! jq -r ".permissions.allow[]?" .claude/settings.json | grep -qE "^Bash\(git push|^Bash\(gh (issue|pr) (create|edit|comment|close|ready|merge)"'
 chk "has the four sections" 'grep -q "^## Commands" "$f" && grep -q "^## Repository" "$f" && grep -q "^## Forbidden commands" "$f" && grep -q "^## How to work" "$f"'
 chk "no empty constraint lines" '! grep -qiE "^ *- [^:]*: *(none identified|n/a)\.? *$" "$f"'
+chk "settings allow cannot discard work" '! command -v jq >/dev/null || ! jq -r ".permissions.allow[]?" .claude/settings.json | grep -qE "^Bash\(git (checkout|worktree)(:| \*)"'
 chk "settings has attribution" 'grep -q "\"attribution\"" .claude/settings.json'
 chk "settings deny has no v3 git/gh blocks" '! command -v jq >/dev/null || ! jq -r ".permissions.deny[]?" .claude/settings.json | grep -qE "^Bash\(git (add|commit|push|stash):|^Bash\(gh (issue|pr) (create|edit|close|delete|merge:)"'
 chk "settings has guard and stop hooks" 'grep -q "guard-git.sh" .claude/settings.json && { grep -q "verify.sh" .claude/settings.json || grep -q "None yet" "$f"; }'
@@ -523,7 +658,7 @@ echo "lines: $(wc -l < "$f")"
      - Stale commands that were not carried over
      - Conflicts between old rules and the template that the user should decide on
      - Whether a `.bak` was created
-   - **Settings merge:** v4.0 `allow` entries removed (GitHub writes now prompt), v3 `deny` entries removed, anything removed from `allow` because of a conflict with `deny`, and whether `attribution` was added or an existing one kept
+   - **Settings merge:** v4.0 `allow` entries removed (GitHub writes now prompt), `git checkout` and `git worktree` entries removed, v3 `deny` entries removed, anything removed from `allow` because of a conflict with `deny`, and whether `attribution` was added or an existing one kept
    - **Hooks and subagents:** created, updated, skipped, or left alone, and why. Give the verify guard you chose, whether it passes on this machine, the `bash -n` results, and the result of the Step 7b test lines.
    - **Research tooling:** whether a Context7 MCP server is configured (and whether it was added to `allow`). If not, say that the `land` skill's research step falls back to official docs through web search and fetch.
    - **`land` skill:** installed or missing at `~/.claude/skills/land/SKILL.md` and `~/.agents/skills/land/SKILL.md`. If missing, say that agents in this repo will stop at an open pull request until it is installed (on VexOS: `just rebuild`).
