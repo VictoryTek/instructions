@@ -43,4 +43,7 @@ lo=$(awk '{print $2}' <<<"$range"); hi=$(awk '{print $4}' <<<"$range")
 n=$(wc -l <"$f")
 chk "template length $n within prompt target $lo-$hi" '[ -n "$lo" ] && [ "$n" -ge "$lo" ] && [ "$n" -le "$hi" ]'
 
+# 5. The guard hook written in the prompt blocks and allows what it should.
+bash scripts/test-guard.sh || fail=1
+
 exit $fail

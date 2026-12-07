@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Runs the git guard hook, as written in the current customization prompt, against
+# a throwaway repository and a fake gh. Needs git and jq or python3.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+p=$(ls "Claude customization prompt v"*.md | sort -V | tail -1)
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+guard="$tmp/guard-git.sh"
+awk '/^### Step 7b/{s=1} s && /^```bash/{f=1; next} f && /^```/{exit} f' "$p" >"$guard"
+[ -s "$guard" ] && bash -n "$guard" || { echo "FAIL guard hook missing or does not parse"; exit 1; }
+
+repo="$tmp/repo"; wt="$tmp/wt"; spaced="$tmp/w t"; other="$tmp/other"
+g() { git -c user.name=t -c user.email=t@t -c commit.gpgsign=false "$@"; }
+g init -qb main "$repo"
+g -C "$repo" commit -q --allow-empty -m i
+g -C "$repo" remote add origin git@github.com:me/r.git
+g -C "$repo" worktree add -q "$wt" -b feat/x
+g -C "$repo" worktree add -q "$spaced" -b feat/s
+g init -qb main "$other"
+
+# Fake gh. FILES = changed files ("fail" = gh pr diff errors), REVIEWED = PR number with a review.
+mkdir "$tmp/bin"
+cat >"$tmp/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+  "repo view"*) echo false ;;
+  "pr view"*headRefOid*) echo abc1234 ;;
+  "pr view"*comments*) [ "$3" = "${REVIEWED:-}" ] && echo 1 || echo 0 ;;
+  "pr diff"*) [ "${FILES:-}" = fail ] && exit 1; printf '%s\n' ${FILES:-} ;;
+  "pr checks"*) exit 0 ;;
+esac
+EOF
+chmod +x "$tmp/bin/gh"
+
+fail=0
+# t <expected exit> <cwd> <command>
+t() {
+  local json rc
+  if command -v jq >/dev/null 2>&1; then
+    json=$(jq -n --arg c "$3" --arg d "$2" '{cwd: $d, tool_input: {command: $c}}')
+  else
+    json=$(python3 -c 'import json,sys; print(json.dumps({"cwd": sys.argv[2], "tool_input": {"command": sys.argv[1]}}))' "$3" "$2")
+  fi
+  printf '%s' "$json" | PATH="$tmp/bin:$PATH" CLAUDE_PROJECT_DIR="$repo" bash "$guard" >/dev/null 2>&1; rc=$?
+  [ "$rc" = "$1" ] || { echo "FAIL guard: exit $rc, wanted $1 (in ${2##*/}): $3"; fail=1; }
+}
+
+# Branch is judged where the command runs (main checkout is on main, worktrees are not).
+t 2 "$repo" 'git commit -m x'
+t 2 "$repo" 'git push'
+t 0 "$wt"   'git commit -m x'
+t 0 "$wt"   'git push -u origin feat/x'
+t 0 "$repo" "git -C $wt commit -m x"
+t 0 "$repo" 'git -C ../wt commit -m x'
+t 0 "$repo" "cd $wt && git commit -m x"
+t 0 "$repo" "git -C \"$spaced\" commit -m x"
+t 2 "$wt"   "git -C $repo commit -m x"
+t 2 "$wt"   "cd $repo && git add a && git commit -m x"
+t 2 "$wt"   "git -C \"\$SOMEWHERE\" commit -m x"
+t 0 "$other" 'git commit -m x'
+t 0 "$wt"   'git commit -m "fix: a; cd /nowhere && git push upstream x"'
+
+# Forced branch deletes, switches that discard work.
+for c in 'git branch -D x' 'git branch --delete --force x' 'git branch -d -f x' \
+         'git branch -df x' 'git branch --force -d x' \
+         'git switch -f feat/y' 'git switch --discard-changes feat/y'; do t 2 "$wt" "$c"; done
+for c in 'git branch -d x' 'git branch --delete x' 'git branch -d fix/a-f' \
+         'git switch -c feat/y' 'git switch main'; do t 0 "$wt" "$c"; done
+
+# Pushes go to origin only.
+for c in 'git push https://github.com/other/r.git feat/x' 'git push git@github.com:other/r.git feat/x' \
+         'git push ../other feat/x' 'git push upstream feat/x' 'git push -u upstream feat/x' \
+         'git push --repo=https://github.com/other/r.git' \
+         "cat >n <<E
+don't
+E
+git push upstream feat/x"; do t 2 "$wt" "$c"; done
+for c in 'git push' 'git push origin HEAD' 'git push -o ci.skip origin feat/x' \
+         'git push 2>&1 | tail -n 3' 'git push git@github.com:me/r.git feat/x'; do t 0 "$wt" "$c"; done
+
+# Merge gate.
+export FILES='src/a.c' REVIEWED=5
+t 0 "$wt" 'gh pr merge 5 --squash'
+t 0 "$wt" 'gh pr merge -R me/r 5 --squash'
+t 0 "$wt" 'gh -R me/r pr merge 5'
+t 0 "$wt" 'gh pr merge --subject "fix: a 6 b" --body-file m 5'
+t 2 "$wt" 'gh pr merge 6'
+t 2 "$wt" 'gh pr merge -R me/r 6'
+t 2 "$wt" 'gh -R me/r pr merge 6'
+t 2 "$wt" 'gh pr merge --squash 6'
+t 2 "$wt" 'gh pr merge 5 && gh pr merge 6'
+t 2 "$wt" 'gh pr merge -R other/r 5'
+t 2 "$wt" 'gh -Rother/r pr merge 5'
+t 2 "$wt" 'gh pr merge https://github.com/other/r/pull/5'
+FILES=fail      t 2 "$wt" 'gh pr merge 6'
+FILES=''        t 2 "$wt" 'gh pr merge 6'
+FILES='a.md'    t 0 "$wt" 'gh pr merge 6'
+
+[ "$fail" = 0 ] && echo "ok   guard hook tests"
+exit $fail
