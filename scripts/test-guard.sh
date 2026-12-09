@@ -22,7 +22,8 @@ g -C "$wt" switch -q feat/x
 g -C "$repo" worktree add -q "$spaced" -b feat/s
 g init -qb main "$other"
 
-# Fake gh. FILES = changed files ("fail" = gh pr diff errors), REVIEWED = PR number with a review.
+# Fake gh. FILES = changed files ("fail" = gh pr diff errors), REVIEWED = PR number with a review,
+# CHECKS = exit code of gh pr checks (8 = pending).
 mkdir "$tmp/bin"
 cat >"$tmp/bin/gh" <<'EOF'
 #!/usr/bin/env bash
@@ -31,7 +32,7 @@ case "$*" in
   "pr view"*headRefOid*) echo abc1234 ;;
   "pr view"*comments*) [ "$3" = "${REVIEWED:-}" ] && echo 1 || echo 0 ;;
   "pr diff"*) [ "${FILES:-}" = fail ] && exit 1; printf '%s\n' ${FILES:-} ;;
-  "pr checks"*) exit 0 ;;
+  "pr checks"*) exit "${CHECKS:-0}" ;;
 esac
 EOF
 chmod +x "$tmp/bin/gh"
@@ -136,6 +137,12 @@ t 2 "$wt" 'gh pr merge https://github.com/other/r/pull/5'
 FILES=fail      t 2 "$wt" 'gh pr merge 6'
 FILES=''        t 2 "$wt" 'gh pr merge 6'
 FILES='a.md'    t 0 "$wt" 'gh pr merge 6'
+
+# --auto can merge at once, so it needs green checks like any merge.
+t 0 "$wt" 'gh pr merge 5 --auto'
+for c in 'gh pr merge 5' 'gh pr merge 5 --auto' 'gh pr merge --auto=true 5'; do
+  CHECKS=1 t 2 "$wt" "$c"; CHECKS=8 t 2 "$wt" "$c"
+done
 
 [ "$fail" = 0 ] && echo "ok   guard hook tests"
 exit $fail
