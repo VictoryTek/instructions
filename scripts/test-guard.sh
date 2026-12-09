@@ -97,8 +97,8 @@ for c in "git push origin 'HEAD:feat/x'" "git push origin 'feat/main'" \
 # Discarding every local edit.
 for c in 'git restore -- .' 'git checkout -- .' 'git checkout HEAD -- .' "git restore '.'" \
          'git restore --source=HEAD -- .' 'git restore --staged --worktree .' 'git restore -SW .' \
-         'git restore -sS -- .'; do t 2 "$wt" "$c"; done
-for c in 'git restore --staged .' 'git restore -S -- .' 'git restore -- a.c' 'git checkout -- ./a.c'; do t 0 "$wt" "$c"; done
+         'git restore -sS -- .' 'git checkout -- *' 'git restore *' 'git checkout -- ./*' 'git restore :/**' 'git checkout -- **' 'git restore :/*' 'git checkout -- ./**'; do t 2 "$wt" "$c"; done
+for c in 'git restore --staged .' 'git restore --staged *' 'git restore -S -- .' 'git restore -- a.c' 'git checkout -- ./a.c'; do t 0 "$wt" "$c"; done
 
 # Skipping commit hooks.
 for c in 'git commit -n -m x' 'git commit -nm x' 'git commit -an -m x' 'git commit -m x -n' \
