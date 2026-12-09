@@ -652,13 +652,14 @@ check_api() {
 
 # Only origin is a target, and a merge needs a recorded review and green checks.
 check_gh() {
-  local repo="" args=() all=("$@")
+  local repo="" help="" args=() all=("$@")
   while [ $# -gt 0 ]; do
     case "$1" in
       -R|--repo) repo="${2-}"; shift ;;
       --repo=*) repo="${1#*=}" ;;
       -R?*) repo="${1#-R}"; repo="${repo#=}" ;;
       --admin|--admin=*) block "--admin bypasses the merge rules. Not allowed." ;;
+      --help|-h) help=1 ;;
       --body|--body-file|--subject|--title|--author-email|--match-head-commit) shift ;;
       --*) ;;
       -*[bFtA]) shift ;;
@@ -682,6 +683,8 @@ check_gh() {
     *://*) [[ $sel == *"/$slug/"* ]] || block "'$sel' is not in origin ($slug)." ;;
   esac
   [ "${args[0]} ${args[1]}" = "pr merge" ] || return 0
+  # --help prints usage and merges nothing.
+  [ -z "$help" ] || return 0
 
   command -v gh >/dev/null 2>&1 || block "gh is not installed, so the merge gate cannot run."
   local head files n out rc
@@ -857,7 +860,7 @@ Rules for this step:
   ```bash
   t() { printf '{"tool_input":{"command":%s}}' "$(printf '%s' "$1" | python3 -c 'import sys,json;print(json.dumps(sys.stdin.read()))' 2>/dev/null || printf '"%s"' "$1")" | CLAUDE_PROJECT_DIR="$PWD" bash .claude/hooks/guard-git.sh >/dev/null 2>&1; echo "exit $? : $1"; }
   # expect 0
-  t 'git status'; t 'git log --oneline'; t 'gh pr view 1'; t "echo 'git reset --hard'"
+  t 'git status'; t 'git log --oneline'; t 'gh pr view 1'; t 'gh pr merge --help'; t "echo 'git reset --hard'"
   # expect 2
   t 'git push --force origin x'; t 'git push upstream x'; t 'git push https://example.com/a/b.git x'; t 'git branch --delete --force x'; t 'git switch -f x'; t 'git push origin main'; t 'git reset --hard HEAD~1'; t 'git commit --no-verify -m x'; t 'gh pr merge 1 --admin'
   t 'git commit -n -m x'; t "git push origin 'HEAD:main'"; t 'git restore -- .'; t 'git checkout -- .'; t 'git switch main && git commit -m x'
