@@ -187,5 +187,32 @@ for c in 'git push origin feat/main' 'git clean -n' 'git clean -n -e -f' 'git re
          'git merge main' 'gh api repos/me/r/branches/main/protection' \
          'gh api repos/me/r/issues -f title=x'; do t 0 "$wt" "$c"; done
 
+# "<<" in quotes or a comment opens no heredoc; here-strings and shifts have no body.
+for c in "printf '%s\n' '<<E'
+git reset --hard
+cat <<E
+E" 'true # <<E
+git reset --hard
+E' 'cat <<<E
+git reset --hard
+E' 'echo $((1<<n))
+git reset --hard'; do t 2 "$wt" "$c"; done
+# Every heredoc on a line is skipped, whatever its delimiter looks like.
+for c in "cat <<'A' <<'B'
+x
+A
+git reset --hard
+B" "cat >n <<'EOF-end'
+git reset --hard
+EOF-end"; do t 0 "$wt" "$c"; done
+
+# A redirection stuck to a word does not hide it.
+for c in 'gh pr merge 5 --admin>out' 'gh repo delete>out me/r --yes' 'git clean --force>log' \
+         'git reset>log --hard' 'git push origin main>log'; do t 2 "$wt" "$c"; done
+
+# Field values are text, not the endpoint.
+t 0 "$wt" "gh api repos/me/r/issues -f 'title=gh api repos/me/r/rulesets -X DELETE'"
+t 0 "$wt" 'gh api repos/me/r/issues -F body=protection'
+
 [ "$fail" = 0 ] && echo "ok   guard hook tests"
 exit $fail
