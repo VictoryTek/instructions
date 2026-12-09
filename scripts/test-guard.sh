@@ -274,5 +274,37 @@ t 0 "$wt" "bash -c \"cd $repo\"; git commit -m x"
 t 0 "$wt" "env -C $repo git status; git commit -m x"
 t 2 "$wt" 'bash -c "git switch main" && git commit -m x'
 
+# A ")" that ends a case pattern does not end the substitution around it.
+for c in 'echo "$(case a in a) true;; esac; git reset --hard)"' \
+         'echo "$(case a in a) git reset --hard;; esac)"' \
+         'echo "$(if true; then case a in b|a) true ;; esac; fi; git reset --hard)"' \
+         'case a in a) git reset --hard;; esac' \
+         'echo "$(case a in (a) true;; esac)"; git reset --hard'; do t 2 "$wt" "$c"; done
+t 0 "$wt" 'echo "$(case a in a) true;; esac) git reset --hard"'
+t 2 "$wt" "(cd $repo; case a in a) true;; esac; git commit -m x)"
+
+# "<<" in arithmetic is a shift.
+for c in 'echo $((1<<n))
+git reset --hard
+n' '((x = 1<<n))
+git reset --hard
+n' 'echo "$(( (1)<<n ))"
+git reset --hard
+n'; do t 2 "$wt" "$c"; done
+
+# A quoted heredoc delimiter may hold spaces.
+t 0 "$wt" "cat >n <<'END DOC'
+git reset --hard
+END DOC"
+t 2 "$wt" "cat >n <<\"END DOC\"
+x
+END DOC
+git reset --hard"
+
+# The value of --input and friends is not the endpoint.
+t 0 "$wt" 'gh api repos/me/r/issues --input protection.json'
+t 0 "$wt" 'gh api --hostname rulesets.example repos/me/r/issues -f title=x'
+t 2 "$wt" 'gh api --input r.json repos/me/r/rulesets'
+
 [ "$fail" = 0 ] && echo "ok   guard hook tests"
 exit $fail

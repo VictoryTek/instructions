@@ -296,25 +296,31 @@ def="$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^o
 # A newline inside a word is written \035.
 split_cmd() { printf '%s\n' "$1" | awk '
   function word() {
+    if (got) {
+      # Counts the case statements open here: their patterns end with ")".
+      if (!quoted && (!n || line ~ /(^|\037)(then|do|else|\{|!)$/)) {
+        if (w == "case") CD[top, ++cases] = depth; else if (w == "esac" && cases) cases--
+      }
+    }
     if (got) { line = line (n++ ? "\037" : "") w; if (w ~ /(^|\/)(bash|sh|zsh|dash|ksh|mksh|ash)$/) shell = 1 }
-    w = ""; got = 0
+    w = ""; got = 0; quoted = 0
   }
   function seg()  { word(); if (n) print line; line = ""; n = 0 }
   # A substitution is listed first, between "(" and ")", then the command around it resumes.
   function enter(end) {
-    top++; Q[top] = q; W[top] = w "$"; LN[top] = line; N[top] = n; P[top] = depth; C[top] = end
-    q = ""; w = ""; got = 0; line = ""; n = 0; depth = 0
+    top++; Q[top] = q; W[top] = w "$"; LN[top] = line; N[top] = n; P[top] = depth; C[top] = end; K[top] = cases; A[top] = arith
+    q = ""; w = ""; got = 0; line = ""; n = 0; depth = 0; cases = 0; arith = 0; quoted = 0
     print "("
   }
   function leave() {
     seg(); print ")"
-    q = Q[top]; w = W[top]; got = 1; line = LN[top]; n = N[top]; depth = P[top]; top--
+    q = Q[top]; w = W[top]; got = 1; line = LN[top]; n = N[top]; depth = P[top]; cases = K[top]; arith = A[top]; top--
   }
   # A redirection ends the word it is stuck to. "2>" and ">>" are one operator.
   function redirect() { if (got && w !~ /^([0-9]*|&)[<>]*$/) word(); got = 1 }
   # Notes the delimiter after a "<<", to find its body at the end of the line.
   function heredoc(s) {
-    if (!match(s, /^-?[ \t]*[^ \t\n;&|()<>`]+/)) return
+    if (!match(s, /^-?[ \t]*(\047[^\047\n]*\047|"[^"\n]*"|\\.|[^ \t\n;&|()<>`\047"\\])+/)) return
     s = substr(s, 1, RLENGTH); sub(/^-?[ \t]*/, "", s)
     QT[++docs] = (s ~ /[\\"\047]/); gsub(/[\\"\047]/, "", s); TAG[docs] = s
   }
@@ -351,7 +357,10 @@ split_cmd() { printf '%s\n' "$1" | awk '
           w = w (c == "\n" ? "\035" : c)
         }
       }
-      else if (c == "$" && substr(text, i + 1, 1) == "(") { i++; enter(")") }
+      else if (c == "$" && substr(text, i + 1, 1) == "(") {
+        i++; enter(")")
+        if (substr(text, i + 1, 1) == "(") arith = 1
+      }
       else if (c == "`") { if (q == "" && top && C[top] == "`") leave(); else enter("`") }
       else if (q != "") {
         if (c == q) q = ""
@@ -361,18 +370,26 @@ split_cmd() { printf '%s\n' "$1" | awk '
         }
         else w = w (c == "\n" ? "\035" : c)
       }
-      else if (c == "$" && substr(text, i + 1, 1) == "\047") { i++; q = c; got = 1 }
-      else if (c == "\"" || c == "\047" || c == "\036") { q = c; got = 1 }
+      else if (c == "$" && substr(text, i + 1, 1) == "\047") { i++; q = c; got = 1; quoted = 1 }
+      else if (c == "\"" || c == "\047" || c == "\036") { q = c; got = 1; quoted = 1 }
       else if (c == "\\") { d = substr(text, ++i, 1); if (d != "\n") { w = w d; got = 1 } }
       else if (c == "#" && !got) { while (i < len && substr(text, i + 1, 1) != "\n") i++ }
       else if (c == " " || c == "\t") word()
       else if (c == "&" && substr(text, i + 1, 1) == ">") { redirect(); w = w c }
       else if (c == "&" && substr(text, i - 1, 1) == ">") { w = w c; got = 1 }
       else if (substr(text, i, 3) == "<<<") { redirect(); w = w "<<<"; i += 2 }
-      else if (substr(text, i, 2) == "<<") { redirect(); w = w "<<"; i++; heredoc(substr(text, i + 1, 200)) }
+      else if (substr(text, i, 2) == "<<") { redirect(); w = w "<<"; i++; if (!arith) heredoc(substr(text, i + 1, 200)) }
       else if (c == "<" || c == ">") { redirect(); w = w c }
-      else if (c == "(") { depth++; seg(); print c }
-      else if (c == ")") { if (top && C[top] == ")" && !depth) leave(); else { depth--; seg(); print c } }
+      else if (c == "(") {
+        if (!arith && substr(text, i + 1, 1) == "(") arith = depth + 1
+        depth++; seg(); print c
+      }
+      else if (c == ")") {
+        word()
+        if (cases && depth == CD[top, cases]) seg()
+        else if (top && C[top] == ")" && !depth) leave()
+        else { depth--; seg(); print c; if (depth < arith) arith = 0 }
+      }
       else if (c == "\n") { seg(); if (docs) bodies(); shell = 0 }
       else if (c == "|") {
         seg(); d = substr(text, i + 1, 1)
@@ -582,7 +599,7 @@ check_api() {
   for a in "$@"; do
     # A flag's value or a redirection target is not the endpoint.
     case "$prev" in
-      -f|-F|--field|--raw-field|-H|--header|-q|--jq|-t|--template|*\>|*\<) ;;
+      -f|-F|--field|--raw-field|-H|--header|-q|--jq|-t|--template|--input|-X|--method|-p|--preview|--cache|--hostname|*\>|*\<) ;;
       *) case "$a" in -*|*\>*|*\<*) ;; *protection*|*rulesets*) rules=1 ;; esac ;;
     esac
     m=""
