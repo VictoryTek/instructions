@@ -68,9 +68,10 @@ t 0 "$wt"   'git commit -m "fix: a; cd /nowhere && git push upstream x"'
 # Forced branch deletes, switches that discard work.
 for c in 'git branch -D x' 'git branch --delete --force x' 'git branch -d -f x' \
          'git branch -df x' 'git branch --force -d x' \
-         'git switch -f feat/y' 'git switch --discard-changes feat/y'; do t 2 "$wt" "$c"; done
+         'git switch -f feat/y' 'git switch --discard-changes feat/y' \
+         'git checkout -f main' 'git checkout --force main' 'git checkout -fb x' 'git checkout --discard-changes main'; do t 2 "$wt" "$c"; done
 for c in 'git branch -d x' 'git branch --delete x' 'git branch -d fix/a-f' \
-         'git switch -c feat/y' 'git switch main'; do t 0 "$wt" "$c"; done
+         'git switch -c feat/y' 'git switch main' 'git checkout -b feat/y' 'git checkout feat/s'; do t 0 "$wt" "$c"; done
 
 # A switch to the default branch earlier in the command counts for later commits and pushes.
 for c in 'git switch main && git commit -m x' 'git checkout main; git commit -m x' \
