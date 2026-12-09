@@ -102,9 +102,10 @@ for c in 'git restore --staged .' 'git restore -S -- .' 'git restore -- a.c' 'gi
 
 # Skipping commit hooks.
 for c in 'git commit -n -m x' 'git commit -nm x' 'git commit -an -m x' 'git commit -m x -n' \
-         "git commit '--no-verify' -m x"; do t 2 "$wt" "$c"; done
+         "git commit '--no-verify' -m x" 'git commit --no-veri -m x' 'git commit --no-verif -m x' \
+         'git push --no-veri origin x' 'git merge --no-verif x' 'git rebase --no-veri main' 'git pull --no-verify' 'git pull --no-veri origin main'; do t 2 "$wt" "$c"; done
 for c in 'git commit -m -n' 'git commit -mn' 'git commit -am "note -n"' 'git commit -F -n' \
-         'git commit --message -n' 'git commit -uno -m x' 'git commit -m x -- -n'; do t 0 "$wt" "$c"; done
+         'git commit --message -n' 'git commit -uno -m x' 'git commit -m x -- -n' "git commit -m '--no-veri'" 'git commit --no-verbose -m x' 'git pull --no-verbose' 'git pull --verify' 'git pull origin main'; do t 0 "$wt" "$c"; done
 
 # Pushes go to origin only.
 for c in 'git push https://github.com/other/r.git feat/x' 'git push git@github.com:other/r.git feat/x' \
@@ -178,7 +179,7 @@ E' 'cat >n <<-E
 	E' 'git clean -fd' 'git clean -d --force' \
          'git push --force' 'git push -uf origin feat/x' 'git push --force-with-lease origin feat/x' \
          'git push --mirror' 'git push origin --delete x' 'git push --no-verify' \
-         'git merge --no-verify x' 'git rebase --no-verify main' \
+         'git merge --no-verify x' 'git rebase --no-verify main' 'git pull --no-verify' \
          'gh repo delete me/r --yes' 'gh api -X DELETE repos/me/r' 'gh api -XDELETE repos/me/r' \
          'gh api --method=delete repos/me/r' \
          'gh api repos/me/r/branches/main/protection -X PUT' 'gh api repos/me/r/rulesets -f name=x' \
@@ -222,6 +223,99 @@ t 0 "$wt" "echo \$'it\\'s; git reset --hard \$(git clean -f)'"
 t 0 "$wt" 'gh api repos/me/r/issues -f title=x >rulesets.log'
 t 0 "$wt" 'gh api repos/me/r/issues -f title=x > rulesets.log'
 t 2 "$wt" 'gh api repos/me/r/rulesets -f name=x >out'
+
+# A command after if, while, until or elif runs.
+for c in 'if git reset --hard; then :; fi' 'while git clean -fd; do :; done' \
+         'until git reset --hard; do :; done' 'if false; then :; elif git reset --hard; then :; fi'; do t 2 "$wt" "$c"; done
+t 0 "$wt" 'if git status; then git push; fi'
+
+# push -d deletes and --prune removes remote branches.
+for c in 'git push -d origin x' 'git push origin -ud x' 'git push --prune origin'; do t 2 "$wt" "$c"; done
+for c in 'git push -od origin feat/x' 'git push --dry-run origin feat/x'; do t 0 "$wt" "$c"; done
+
+# Commands run through a wrapper are checked like plain ones.
+for c in 'sudo git reset --hard' 'sudo -u root git clean -fd' 'doas git reset --hard' 'env -i git push --force' \
+         'env -u HOME X=1 git reset --hard' "env -S 'git reset --hard'" 'timeout 20m git reset --hard' \
+         'timeout -k 5 --signal=INT 20m git reset --hard' 'nice -n 5 git reset --hard' 'nohup git reset --hard' \
+         'command git reset --hard' 'exec git reset --hard' 'time -p git reset --hard' 'stdbuf -o L git reset --hard' \
+         'setsid -w git reset --hard' '/usr/bin/git reset --hard' 'xargs git reset --hard' 'xargs -n 1 -I {} git clean -f {}' \
+         'echo --hard | xargs git reset' 'sudo env X=1 timeout 5 bash -c "git reset --hard"'; do t 2 "$wt" "$c"; done
+for c in 'sudo -u git ls' 'timeout 5 git status' 'command -v git' 'env X=1 git status' \
+         'git branch --merged | grep -v main | xargs git branch -d' 'rg -f pat -l | xargs git branch -d'; do t 0 "$wt" "$c"; done
+
+# So are commands given to a shell as text.
+for c in 'bash -c "git reset --hard"' "sh -ec 'git reset --hard'" 'bash -o pipefail -c "git reset --hard"' \
+         '/bin/bash -lc "true; git reset --hard"' "bash -c 'bash -c \"git reset --hard\"'" 'bash -c "git reset --hard >log"' \
+         "bash -c 'true
+git reset --hard'" "bash -c \$'true\\ngit reset --hard'" 'eval "git reset --hard"' 'eval git reset --hard' \
+         "bash <<'E'
+git reset --hard
+E" "cat <<'E' | sh
+git reset --hard
+E" "sudo bash -s <<E
+git reset --hard
+E" 'echo "git reset --hard" | bash' 'echo git reset --hard | sh' "printf 'git reset --hard\\n' | sh" \
+         "printf '%s\\n' 'git reset --hard' | bash -s" 'echo "git reset --hard" | cat | bash' \
+         '{ echo "git reset --hard"; } | bash' 'bash <<< "git reset --hard"' "bash <<<'git reset --hard'" \
+         "bash <<'E'
+echo don't
+E
+git reset --hard"; do t 2 "$wt" "$c"; done
+for c in "bash -c \"echo 'git reset --hard'\"" 'bash script.sh' 'bash script.sh "git reset --hard"' \
+         'echo "git reset --hard" | grep x' 'echo "git reset --hard"; bash' 'echo "git reset --hard" | bash script.sh' \
+         "cat >n.sh <<'E'
+git reset --hard
+E"; do t 0 "$wt" "$c"; done
+
+# A cd in another shell stays there; one in eval carries on. env -C moves only its command.
+t 2 "$wt" "bash -c \"cd $repo && git commit -m x\""
+t 2 "$wt" "eval \"cd $repo\"; git commit -m x"
+t 2 "$wt" "env -C $repo git commit -m x"
+t 0 "$wt" "bash -c \"cd $repo\"; git commit -m x"
+t 0 "$wt" "env -C $repo git status; git commit -m x"
+t 2 "$wt" 'bash -c "git switch main" && git commit -m x'
+
+# A ")" that ends a case pattern does not end the substitution around it.
+for c in 'echo "$(case a in a) true;; esac; git reset --hard)"' \
+         'echo "$(case a in a) git reset --hard;; esac)"' \
+         'echo "$(if true; then case a in b|a) true ;; esac; fi; git reset --hard)"' \
+         'case a in a) git reset --hard;; esac' \
+         'echo "$(case a in (a) true;; esac)"; git reset --hard'; do t 2 "$wt" "$c"; done
+t 0 "$wt" 'echo "$(case a in a) true;; esac) git reset --hard"'
+t 2 "$wt" "(cd $repo; case a in a) true;; esac; git commit -m x)"
+
+# "<<" in arithmetic is a shift.
+for c in 'echo $((1<<n))
+git reset --hard
+n' '((x = 1<<n))
+git reset --hard
+n' 'echo "$(( (1)<<n ))"
+git reset --hard
+n'; do t 2 "$wt" "$c"; done
+
+# A quoted heredoc delimiter may hold spaces.
+t 0 "$wt" "cat >n <<'END DOC'
+git reset --hard
+END DOC"
+t 2 "$wt" "cat >n <<\"END DOC\"
+x
+END DOC
+git reset --hard"
+
+# The value of --input and friends is not the endpoint.
+t 0 "$wt" 'gh api repos/me/r/issues --input protection.json'
+t 0 "$wt" 'gh api --hostname rulesets.example repos/me/r/issues -f title=x'
+t 2 "$wt" 'gh api --input r.json repos/me/r/rulesets'
+
+# "case" opens a statement only where a command starts.
+for c in 'echo "$(echo then case)" && git reset --hard' \
+         'echo "$(if case a in a) true;; esac; then git reset --hard; fi)"'; do t 2 "$wt" "$c"; done
+# A here-string reaches the shell as it is; env takes -C with its value attached.
+t 0 "$wt" "bash <<< 'echo safe\\ngit reset --hard'"
+t 2 "$wt" "env -C$repo git commit -m x"
+
+# Checking the piped text does not lose the here-string.
+t 2 "$wt" "echo true | bash <<< 'git reset --hard'"
 
 [ "$fail" = 0 ] && echo "ok   guard hook tests"
 exit $fail
