@@ -232,5 +232,47 @@ t 0 "$wt" 'if git status; then git push; fi'
 for c in 'git push -d origin x' 'git push origin -ud x' 'git push --prune origin'; do t 2 "$wt" "$c"; done
 for c in 'git push -od origin feat/x' 'git push --dry-run origin feat/x'; do t 0 "$wt" "$c"; done
 
+# Commands run through a wrapper are checked like plain ones.
+for c in 'sudo git reset --hard' 'sudo -u root git clean -fd' 'doas git reset --hard' 'env -i git push --force' \
+         'env -u HOME X=1 git reset --hard' "env -S 'git reset --hard'" 'timeout 20m git reset --hard' \
+         'timeout -k 5 --signal=INT 20m git reset --hard' 'nice -n 5 git reset --hard' 'nohup git reset --hard' \
+         'command git reset --hard' 'exec git reset --hard' 'time -p git reset --hard' 'stdbuf -o L git reset --hard' \
+         'setsid -w git reset --hard' '/usr/bin/git reset --hard' 'xargs git reset --hard' 'xargs -n 1 -I {} git clean -f {}' \
+         'echo --hard | xargs git reset' 'sudo env X=1 timeout 5 bash -c "git reset --hard"'; do t 2 "$wt" "$c"; done
+for c in 'sudo -u git ls' 'timeout 5 git status' 'command -v git' 'env X=1 git status' \
+         'git branch --merged | grep -v main | xargs git branch -d' 'rg -f pat -l | xargs git branch -d'; do t 0 "$wt" "$c"; done
+
+# So are commands given to a shell as text.
+for c in 'bash -c "git reset --hard"' "sh -ec 'git reset --hard'" 'bash -o pipefail -c "git reset --hard"' \
+         '/bin/bash -lc "true; git reset --hard"' "bash -c 'bash -c \"git reset --hard\"'" 'bash -c "git reset --hard >log"' \
+         "bash -c 'true
+git reset --hard'" "bash -c \$'true\\ngit reset --hard'" 'eval "git reset --hard"' 'eval git reset --hard' \
+         "bash <<'E'
+git reset --hard
+E" "cat <<'E' | sh
+git reset --hard
+E" "sudo bash -s <<E
+git reset --hard
+E" 'echo "git reset --hard" | bash' 'echo git reset --hard | sh' "printf 'git reset --hard\\n' | sh" \
+         "printf '%s\\n' 'git reset --hard' | bash -s" 'echo "git reset --hard" | cat | bash' \
+         '{ echo "git reset --hard"; } | bash' 'bash <<< "git reset --hard"' "bash <<<'git reset --hard'" \
+         "bash <<'E'
+echo don't
+E
+git reset --hard"; do t 2 "$wt" "$c"; done
+for c in "bash -c \"echo 'git reset --hard'\"" 'bash script.sh' 'bash script.sh "git reset --hard"' \
+         'echo "git reset --hard" | grep x' 'echo "git reset --hard"; bash' 'echo "git reset --hard" | bash script.sh' \
+         "cat >n.sh <<'E'
+git reset --hard
+E"; do t 0 "$wt" "$c"; done
+
+# A cd in another shell stays there; one in eval carries on. env -C moves only its command.
+t 2 "$wt" "bash -c \"cd $repo && git commit -m x\""
+t 2 "$wt" "eval \"cd $repo\"; git commit -m x"
+t 2 "$wt" "env -C $repo git commit -m x"
+t 0 "$wt" "bash -c \"cd $repo\"; git commit -m x"
+t 0 "$wt" "env -C $repo git status; git commit -m x"
+t 2 "$wt" 'bash -c "git switch main" && git commit -m x'
+
 [ "$fail" = 0 ] && echo "ok   guard hook tests"
 exit $fail
