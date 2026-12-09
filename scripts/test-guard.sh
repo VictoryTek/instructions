@@ -68,6 +68,32 @@ for c in 'git branch -D x' 'git branch --delete --force x' 'git branch -d -f x' 
 for c in 'git branch -d x' 'git branch --delete x' 'git branch -d fix/a-f' \
          'git switch -c feat/y' 'git switch main'; do t 0 "$wt" "$c"; done
 
+# A switch to the default branch earlier in the command counts for later commits and pushes.
+for c in 'git switch main && git commit -m x' 'git checkout main; git commit -m x' \
+         'git switch main && git push' 'git switch -C main && git commit -m x' \
+         'git checkout -B main origin/main && git commit -m x' '(git switch main) && git commit -m x' \
+         'git switch main && git checkout README.md && git commit -m x'; do t 2 "$wt" "$c"; done
+for c in 'git switch main && git pull' 'git switch main && git switch -c feat/y && git commit -m x' \
+         'git switch main && git checkout feat/s && git commit -m x' \
+         'git checkout main -- a && git commit -m x' 'git switch --detach main && git commit -m x' \
+         "git -C $repo switch main && git commit -m x"; do t 0 "$wt" "$c"; done
+
+# Quoted refspecs are read like unquoted ones.
+for c in "git push origin 'HEAD:main'" 'git push origin "main"' "git push origin 'HEAD:refs/heads/master'" \
+         "git push origin '+HEAD:feat/x'" "git push origin ':feat/x'"; do t 2 "$wt" "$c"; done
+for c in "git push origin 'HEAD:feat/x'" "git push origin 'feat/main'"; do t 0 "$wt" "$c"; done
+
+# Discarding every local edit.
+for c in 'git restore -- .' 'git checkout -- .' 'git checkout HEAD -- .' "git restore '.'" \
+         'git restore --source=HEAD -- .' 'git restore --staged --worktree .' 'git restore -SW .'; do t 2 "$wt" "$c"; done
+for c in 'git restore --staged .' 'git restore -S -- .' 'git restore -- a.c' 'git checkout -- ./a.c'; do t 0 "$wt" "$c"; done
+
+# Skipping commit hooks.
+for c in 'git commit -n -m x' 'git commit -nm x' 'git commit -an -m x' 'git commit -m x -n' \
+         "git commit '--no-verify' -m x"; do t 2 "$wt" "$c"; done
+for c in 'git commit -m -n' 'git commit -mn' 'git commit -am "note -n"' 'git commit -F -n' \
+         'git commit --message -n' 'git commit -uno -m x' 'git commit -m x -- -n'; do t 0 "$wt" "$c"; done
+
 # Pushes go to origin only.
 for c in 'git push https://github.com/other/r.git feat/x' 'git push git@github.com:other/r.git feat/x' \
          'git push ../other feat/x' 'git push upstream feat/x' 'git push -u upstream feat/x' \
