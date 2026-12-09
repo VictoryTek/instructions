@@ -242,6 +242,10 @@ t 0 "$wt" 'if git status; then git push; fi'
 
 # push -d deletes and --prune removes remote branches.
 for c in 'git push -d origin x' 'git push origin -ud x' 'git push --prune origin'; do t 2 "$wt" "$c"; done
+for c in 'git push --del origin x' 'git push --delet origin x' 'git push --mirr' 'git push --prun origin'; do t 2 "$wt" "$c"; done
+for c in 'git push -n origin feat/x' 'git push origin -- -f' 'git push origin -- feat/x' 'git push --dry origin feat/x'; do t 0 "$wt" "$c"; done
+# --no-ver is ambiguous with --no-verbose; git rejects it, so the guard lets it through.
+t 0 "$wt" 'git commit --no-ver -m x'
 for c in 'git push -od origin feat/x' 'git push --dry-run origin feat/x'; do t 0 "$wt" "$c"; done
 
 # Commands run through a wrapper are checked like plain ones.
