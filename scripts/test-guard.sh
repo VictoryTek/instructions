@@ -313,5 +313,8 @@ for c in 'echo "$(echo then case)" && git reset --hard' \
 t 0 "$wt" "bash <<< 'echo safe\\ngit reset --hard'"
 t 2 "$wt" "env -C$repo git commit -m x"
 
+# Checking the piped text does not lose the here-string.
+t 2 "$wt" "echo true | bash <<< 'git reset --hard'"
+
 [ "$fail" = 0 ] && echo "ok   guard hook tests"
 exit $fail

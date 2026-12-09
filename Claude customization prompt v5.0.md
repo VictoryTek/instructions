@@ -732,7 +732,7 @@ run_shell() {
 
 # run <words...>: checks one command, looking through the wrappers in front of it.
 run() {
-  local back="" name a
+  local back="" name a args=() here=() rest=()  # its own, as checking a string runs more commands
   while [ $# -gt 0 ]; do
     while [[ "${1-}" =~ ^([A-Za-z_][A-Za-z0-9_]*=.*|then|do|else|if|elif|while|until|\{|\}|!|\$)$ ]]; do shift; done
     name="${1-}"; name="${name##*/}"; shift
