@@ -554,7 +554,8 @@ check_git() {
       done ;;
     merge|rebase|pull)
       for a in "$@"; do
-        case "$a" in --no-veri*) block "do not skip hooks (--no-verify)." ;; esac
+        # --no-verify-signatures skips no hooks.
+        case "$a" in --no-verify-*) ;; --no-veri*) block "do not skip hooks (--no-verify)." ;; esac
       done ;;
     am)
       # -n is --no-verify here too, alone or in a group such as -sn. -C, -p and -S take the rest of the group as a value.
