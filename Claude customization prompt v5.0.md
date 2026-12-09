@@ -260,7 +260,7 @@ Rules for this step:
 
 ### Step 7b. Create the git guard hook `.claude/hooks/guard-git.sh`
 
-This hook runs before every shell command Claude makes. It blocks force pushes, pushes to the default branch, commits while on the default branch, hard resets, forced cleans, forced branch deletes and switches, `--no-verify`, repository deletion, pushes to any remote or URL other than `origin`, `gh issue`/`gh pr` commands aimed at another repository (on a fork, `gh` aims at upstream unless `-R` names origin), changes to branch rules, and `gh pr merge` unless the review is recorded on the current commit and all checks are green. Write the file below exactly as shown, with LF line endings. Do not customize it.
+This hook runs before every shell command Claude makes. It blocks force pushes, pushes to the default branch, commits while on the default branch, hard resets, forced cleans, forced branch deletes and switches, `--no-verify`, repository deletion, pushes to any remote or URL other than `origin`, `gh issue`/`gh pr` commands aimed at another repository (on a fork, `gh` aims at upstream unless `-R` names origin), changes to branch rules, and `gh pr merge` unless the review is recorded on the current commit and all checks are green. Commands run through a wrapper (`sudo`, `env`, `timeout`, `xargs`) or given to a shell as text (`bash -c`, `eval`, a heredoc or pipe) are checked too; script files are not. Write the file below exactly as shown, with LF line endings. Do not customize it.
 
 ```bash
 #!/usr/bin/env bash
