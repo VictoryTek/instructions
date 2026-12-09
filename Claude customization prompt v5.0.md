@@ -512,12 +512,22 @@ check_commit_flags() {
   done
 }
 
+# git -c core.hooksPath=... turns every hook off.
+hooks_path() {
+  local k="${1%%=*}"
+  [ "${k,,}" = core.hookspath ] && block "do not redirect hooks (core.hooksPath)."
+}
+
 check_git() {
   local d="$dir" a remote="" del="" force=""
   while [ $# -gt 0 ]; do
     case "$1" in
       -C) d="$(join "$d" "${2-}")"; shift ;;
-      -c|--git-dir|--work-tree|--namespace) shift ;;
+      -c) hooks_path "${2-}"; shift ;;
+      -c?*) hooks_path "${1#-c}" ;;
+      --config-env) hooks_path "${2-}"; shift ;;
+      --config-env=*) hooks_path "${1#*=}" ;;
+      --git-dir|--work-tree|--namespace) shift ;;
       -*) ;;
       *) break ;;
     esac
