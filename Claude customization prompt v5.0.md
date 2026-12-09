@@ -516,7 +516,7 @@ check_git() {
     push)
       local names=()
       while [ $# -gt 0 ]; do
-        [[ $1 =~ ^(--(force|mirror|delete)|-[a-zA-Z46]*f) ]] \
+        [[ $1 =~ ^(--(force|mirror|delete|prune)|-[a-np-zA-Z46]*[fd]) ]] \
           && block "force pushes and remote deletes are not allowed. Push a normal commit to your own branch."
         case "$1" in
           --no-verify*) block "do not skip hooks (--no-verify)." ;;
@@ -635,7 +635,7 @@ $(printf '%s\n' "$out" | tail -n 15)"
 dir="${cwd:-$PWD}"
 stack=()
 while IFS=$'\037' read -r -a w; do
-  while [[ "${w[0]-}" =~ ^([A-Za-z_][A-Za-z0-9_]*=.*|then|do|else|time|\{|!|\$)$ ]]; do w=("${w[@]:1}"); done
+  while [[ "${w[0]-}" =~ ^([A-Za-z_][A-Za-z0-9_]*=.*|then|do|else|if|elif|while|until|time|\{|!|\$)$ ]]; do w=("${w[@]:1}"); done
   case "${w[0]-}" in
     "(") stack+=("$dir") ;;
     ")") [ ${#stack[@]} -gt 0 ] && { top=$((${#stack[@]} - 1)); dir="${stack[$top]}"; unset "stack[$top]"; } ;;

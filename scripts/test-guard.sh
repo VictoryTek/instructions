@@ -223,5 +223,14 @@ t 0 "$wt" 'gh api repos/me/r/issues -f title=x >rulesets.log'
 t 0 "$wt" 'gh api repos/me/r/issues -f title=x > rulesets.log'
 t 2 "$wt" 'gh api repos/me/r/rulesets -f name=x >out'
 
+# A command after if, while, until or elif runs.
+for c in 'if git reset --hard; then :; fi' 'while git clean -fd; do :; done' \
+         'until git reset --hard; do :; done' 'if false; then :; elif git reset --hard; then :; fi'; do t 2 "$wt" "$c"; done
+t 0 "$wt" 'if git status; then git push; fi'
+
+# push -d deletes and --prune removes remote branches.
+for c in 'git push -d origin x' 'git push origin -ud x' 'git push --prune origin'; do t 2 "$wt" "$c"; done
+for c in 'git push -od origin feat/x' 'git push --dry-run origin feat/x'; do t 0 "$wt" "$c"; done
+
 [ "$fail" = 0 ] && echo "ok   guard hook tests"
 exit $fail
