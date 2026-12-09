@@ -79,7 +79,8 @@ for c in 'git switch main && git commit -m x' 'git checkout main; git commit -m 
          'git switch - && git commit -m x' 'git switch -Cmain && git commit -m x' 'git checkout -Bmain && git commit -m x' \
          'git switch main && git switch feat/s && git switch - && git commit -m x' \
          'git switch main && git switch - && git switch - && git commit -m x' \
-         'git checkout -t origin/main && git commit -m x' 'git checkout main -- && git commit -m x'; do t 2 "$wt" "$c"; done
+         'git checkout -t origin/main && git commit -m x' 'git checkout main -- && git commit -m x' \
+         'git checkout main -- 2>&1 && git commit -m x'; do t 2 "$wt" "$c"; done
 for c in 'git switch main && git pull' 'git switch main && git switch -c feat/y && git commit -m x' \
          'git switch main && git checkout feat/s && git commit -m x' \
          'git checkout main -- a && git commit -m x' 'git switch --detach main && git commit -m x' \
