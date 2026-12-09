@@ -103,9 +103,13 @@ for c in 'git restore --staged .' 'git restore -S -- .' 'git restore -- a.c' 'gi
 # Skipping commit hooks.
 for c in 'git commit -n -m x' 'git commit -nm x' 'git commit -an -m x' 'git commit -m x -n' \
          "git commit '--no-verify' -m x" 'git commit --no-veri -m x' 'git commit --no-verif -m x' \
-         'git push --no-veri origin x' 'git merge --no-verif x' 'git rebase --no-veri main' 'git pull --no-verify' 'git pull --no-veri origin main'; do t 2 "$wt" "$c"; done
+         'git push --no-veri origin x' 'git merge --no-verif x' 'git rebase --no-veri main' 'git pull --no-verify' 'git pull --no-veri origin main' \
+         'git am --no-verify p.patch' 'git am --no-veri p.patch' 'git am -n p.patch' 'git am -sn p.patch' 'git am -3n p.patch' \
+         'git -C x am -n p.patch' 'git am -qn p.patch' 'git am -n' "git am '-n' p.patch"; do t 2 "$wt" "$c"; done
 for c in 'git commit -m -n' 'git commit -mn' 'git commit -am "note -n"' 'git commit -F -n' \
-         'git commit --message -n' 'git commit -uno -m x' 'git commit -m x -- -n' "git commit -m '--no-veri'" 'git commit --no-verbose -m x' 'git pull --no-verbose' 'git pull --verify' 'git pull origin main'; do t 0 "$wt" "$c"; done
+         'git commit --message -n' 'git commit -uno -m x' 'git commit -m x -- -n' "git commit -m '--no-veri'" 'git commit --no-verbose -m x' 'git pull --no-verbose' 'git pull --verify' 'git pull origin main' \
+         'git am p.patch' 'git am -s p.patch' 'git am -3 p.patch' 'git am -C1 p.patch' 'git am -p0 p.patch' 'git am --no-verbose p.patch' 'git am -- -n' \
+         'git am -sCn p.patch' 'git am -pn p.patch' 'git am -Sn p.patch' 'git am --directory=-n p.patch'; do t 0 "$wt" "$c"; done
 
 # Pushes go to origin only.
 for c in 'git push https://github.com/other/r.git feat/x' 'git push git@github.com:other/r.git feat/x' \
