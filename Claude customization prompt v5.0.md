@@ -488,13 +488,13 @@ check_discard() {
   block "this discards all local edits. Ask the user."
 }
 
-# -n is --no-verify, alone or in a group such as -an. Git accepts --no-v and longer prefixes of --no-verify. A value (-m <msg>) is not a flag.
+# -n is --no-verify, alone or in a group such as -an. Git accepts --no-veri and longer prefixes of --no-verify; shorter ones clash with --no-verbose. A value (-m <msg>) is not a flag.
 check_commit_flags() {
   local f
   while [ $# -gt 0 ]; do
     case "$1" in
       --) return 0 ;;
-      --no-v*) block "do not skip hooks (--no-verify)." ;;
+      --no-veri*) block "do not skip hooks (--no-verify)." ;;
       --message|--file|--reuse-message|--reedit-message|--template|--author|--date|--fixup|--squash|--trailer|--cleanup) shift ;;
       --*) ;;
       -*)
@@ -544,7 +544,7 @@ check_git() {
       done ;;
     merge|rebase)
       for a in "$@"; do
-        case "$a" in --no-v*) block "do not skip hooks (--no-verify)." ;; esac
+        case "$a" in --no-veri*) block "do not skip hooks (--no-verify)." ;; esac
       done ;;
     push)
       local names=()
@@ -552,7 +552,7 @@ check_git() {
         [[ $1 =~ ^(--(force|mirror|delete|prune)|-[a-np-zA-Z46]*[fd]) ]] \
           && block "force pushes and remote deletes are not allowed. Push a normal commit to your own branch."
         case "$1" in
-          --no-v*) block "do not skip hooks (--no-verify)." ;;
+          --no-veri*) block "do not skip hooks (--no-verify)." ;;
           --repo=*) remote="${1#*=}" ;;
           --repo) remote="${2-}"; shift ;;
           -o|--push-option|--receive-pack|--exec|*\>|*\<) shift ;;

@@ -102,10 +102,10 @@ for c in 'git restore --staged .' 'git restore -S -- .' 'git restore -- a.c' 'gi
 
 # Skipping commit hooks.
 for c in 'git commit -n -m x' 'git commit -nm x' 'git commit -an -m x' 'git commit -m x -n' \
-         "git commit '--no-verify' -m x" 'git commit --no-veri -m x' 'git commit --no-v -m x' \
-         'git push --no-ver origin x' 'git merge --no-ve x' 'git rebase --no-v main'; do t 2 "$wt" "$c"; done
+         "git commit '--no-verify' -m x" 'git commit --no-veri -m x' 'git commit --no-verif -m x' \
+         'git push --no-veri origin x' 'git merge --no-verif x' 'git rebase --no-veri main'; do t 2 "$wt" "$c"; done
 for c in 'git commit -m -n' 'git commit -mn' 'git commit -am "note -n"' 'git commit -F -n' \
-         'git commit --message -n' 'git commit -uno -m x' 'git commit -m x -- -n' "git commit -m '--no-veri'"; do t 0 "$wt" "$c"; done
+         'git commit --message -n' 'git commit -uno -m x' 'git commit -m x -- -n' "git commit -m '--no-veri'" 'git commit --no-verbose -m x'; do t 0 "$wt" "$c"; done
 
 # Pushes go to origin only.
 for c in 'git push https://github.com/other/r.git feat/x' 'git push git@github.com:other/r.git feat/x' \
