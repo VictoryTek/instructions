@@ -144,5 +144,48 @@ for c in 'gh pr merge 5' 'gh pr merge 5 --auto' 'gh pr merge --auto=true 5'; do
   CHECKS=1 t 2 "$wt" "$c"; CHECKS=8 t 2 "$wt" "$c"
 done
 
+# Text that only names a blocked command is not run, so it passes.
+for c in "cat >n <<'E'
+git reset --hard
+git clean -fd
+gh repo delete me/r
+E" 'cat >n <<"E"
+$(git reset --hard)
+E' 'cat >n <<\E
+`git reset --hard`
+E' 'cat >n <<E
+git reset --hard
+"git push --force" don'\''t
+\$(git reset --hard)
+E' 'echo "a; git reset --hard"' "echo '\$(git reset --hard)'" 'echo "\$(git reset --hard) \`x\`"' \
+         'git commit -m "x
+git push --force"' 'git commit -m "mentions --no-verify; gh pr merge 1 --admin"' \
+         'git status # && git reset --hard' 'echo "$(date) (git reset --hard)"' \
+         'git commit -m "$(cat <<'\''E'\''
+don'\''t run (git reset --hard) or `git clean -f`
+E
+)"'; do t 0 "$wt" "$c"; done
+
+# The same commands are blocked where they do run.
+for c in 'git reset --hard' 'git -C . reset --hard HEAD~1' 'git --no-pager reset --hard>log' \
+         'echo "$(git reset --hard)"' 'echo "a $(cd . && git reset --hard) b"' \
+         'echo "$(echo "$(git reset --hard)")"' 'echo "$( (true); git reset --hard)"' \
+         'echo "`git reset --hard`"' 'echo `git reset --hard`' \
+         'cat >n <<E
+don'\''t $(git reset --hard)
+E' 'cat >n <<-E
+	`git reset --hard`
+	E' 'git clean -fd' 'git clean -d --force' \
+         'git push --force' 'git push -uf origin feat/x' 'git push --force-with-lease origin feat/x' \
+         'git push --mirror' 'git push origin --delete x' 'git push --no-verify' \
+         'git merge --no-verify x' 'git rebase --no-verify main' \
+         'gh repo delete me/r --yes' 'gh api -X DELETE repos/me/r' 'gh api -XDELETE repos/me/r' \
+         'gh api --method=delete repos/me/r' \
+         'gh api repos/me/r/branches/main/protection -X PUT' 'gh api repos/me/r/rulesets -f name=x' \
+         'gh api repos/me/r/rulesets --input r.json'; do t 2 "$wt" "$c"; done
+for c in 'git push origin feat/main' 'git clean -n' 'git clean -n -e -f' 'git reset --soft HEAD~1' \
+         'git merge main' 'gh api repos/me/r/branches/main/protection' \
+         'gh api repos/me/r/issues -f title=x'; do t 0 "$wt" "$c"; done
+
 [ "$fail" = 0 ] && echo "ok   guard hook tests"
 exit $fail
