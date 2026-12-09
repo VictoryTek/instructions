@@ -214,5 +214,14 @@ for c in 'gh pr merge 5 --admin>out' 'gh repo delete>out me/r --yes' 'git clean 
 t 0 "$wt" "gh api repos/me/r/issues -f 'title=gh api repos/me/r/rulesets -X DELETE'"
 t 0 "$wt" 'gh api repos/me/r/issues -F body=protection'
 
+# $'...' ends at the first unescaped quote, and nothing inside it runs.
+t 2 "$wt" "echo \$'it\\'s'; git reset --hard"
+t 0 "$wt" "echo \$'it\\'s; git reset --hard \$(git clean -f)'"
+
+# A redirection target is not the endpoint.
+t 0 "$wt" 'gh api repos/me/r/issues -f title=x >rulesets.log'
+t 0 "$wt" 'gh api repos/me/r/issues -f title=x > rulesets.log'
+t 2 "$wt" 'gh api repos/me/r/rulesets -f name=x >out'
+
 [ "$fail" = 0 ] && echo "ok   guard hook tests"
 exit $fail
