@@ -306,5 +306,12 @@ t 0 "$wt" 'gh api repos/me/r/issues --input protection.json'
 t 0 "$wt" 'gh api --hostname rulesets.example repos/me/r/issues -f title=x'
 t 2 "$wt" 'gh api --input r.json repos/me/r/rulesets'
 
+# "case" opens a statement only where a command starts.
+for c in 'echo "$(echo then case)" && git reset --hard' \
+         'echo "$(if case a in a) true;; esac; then git reset --hard; fi)"'; do t 2 "$wt" "$c"; done
+# A here-string reaches the shell as it is; env takes -C with its value attached.
+t 0 "$wt" "bash <<< 'echo safe\\ngit reset --hard'"
+t 2 "$wt" "env -C$repo git commit -m x"
+
 [ "$fail" = 0 ] && echo "ok   guard hook tests"
 exit $fail

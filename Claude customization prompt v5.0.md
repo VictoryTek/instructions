@@ -298,7 +298,7 @@ split_cmd() { printf '%s\n' "$1" | awk '
   function word() {
     if (got) {
       # Counts the case statements open here: their patterns end with ")".
-      if (!quoted && (!n || line ~ /(^|\037)(then|do|else|\{|!)$/)) {
+      if (!quoted && (!n || line ~ /^((then|do|else|if|elif|while|until|\{|!)(\037|$))+$/)) {
         if (w == "case") CD[top, ++cases] = depth; else if (w == "esac" && cases) cases--
       }
     }
@@ -724,7 +724,9 @@ run_shell() {
   done
   if [ -n "$string" ]; then walk_apart "${1-}"
   elif [ -n "$stdin" ] || [ $# -eq 0 ]; then
-    for text in "${feed[@]}" "${here[@]}"; do walk_apart "${text//\\n/$'\n'}"; done
+    # printf and echo -e turn \n into a newline; a here-string arrives as it is.
+    for text in "${feed[@]}"; do walk_apart "${text//\\n/$'\n'}"; done
+    for text in "${here[@]}"; do walk_apart "$text"; done
   fi
 }
 
@@ -743,6 +745,7 @@ run() {
         for i in "${!own[@]}"; do
           case "${own[$i]}" in
             -C|--chdir) back="${back:-$dir}"; dir="$(join "$dir" "${own[$i+1]-}")" ;;
+            -C?*) back="${back:-$dir}"; dir="$(join "$dir" "${own[$i]#-C}")" ;;
             --chdir=*) back="${back:-$dir}"; dir="$(join "$dir" "${own[$i]#*=}")" ;;
             -S|--split-string) walk_apart "${own[$i+1]-} ${rest[*]}"; rest=() ;;
             -S?*) walk_apart "${own[$i]#-S} ${rest[*]}"; rest=() ;;
