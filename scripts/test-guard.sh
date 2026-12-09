@@ -16,6 +16,9 @@ g init -qb main "$repo"
 g -C "$repo" commit -q --allow-empty -m i
 g -C "$repo" remote add origin git@github.com:me/r.git
 g -C "$repo" worktree add -q "$wt" -b feat/x
+# Make main the previous branch ("-") of the worktree.
+g -C "$wt" switch -q --ignore-other-worktrees main
+g -C "$wt" switch -q feat/x
 g -C "$repo" worktree add -q "$spaced" -b feat/s
 g init -qb main "$other"
 
@@ -73,16 +76,18 @@ for c in 'git switch main && git commit -m x' 'git checkout main; git commit -m 
          'git switch main && git push' 'git switch -C main && git commit -m x' \
          'git checkout -B main origin/main && git commit -m x' '(git switch main) && git commit -m x' \
          'git switch main && git checkout README.md && git commit -m x' \
-         'git switch -Cmain && git commit -m x' 'git checkout -Bmain && git commit -m x'; do t 2 "$wt" "$c"; done
+         'git switch - && git commit -m x' 'git switch -Cmain && git commit -m x''git checkout -Bmain && git commit -m x'; do t 2 "$wt" "$c"; done
 for c in 'git switch main && git pull' 'git switch main && git switch -c feat/y && git commit -m x' \
          'git switch main && git checkout feat/s && git commit -m x' \
          'git checkout main -- a && git commit -m x' 'git switch --detach main && git commit -m x' \
-         "git -C $repo switch main && git commit -m x"; do t 0 "$wt" "$c"; done
+         "git -C $repo switch main && git commit -m x" \
+         'git switch main && git switch - && git commit -m x'; do t 0 "$wt" "$c"; done
 
 # Quoted refspecs are read like unquoted ones.
 for c in "git push origin 'HEAD:main'" 'git push origin "main"' "git push origin 'HEAD:refs/heads/master'" \
          "git push origin '+HEAD:feat/x'" "git push origin ':feat/x'"; do t 2 "$wt" "$c"; done
-for c in "git push origin 'HEAD:feat/x'" "git push origin 'feat/main'"; do t 0 "$wt" "$c"; done
+for c in "git push origin 'HEAD:feat/x'" "git push origin 'feat/main'" \
+         "git push origin --push-option 'main' HEAD"; do t 0 "$wt" "$c"; done
 
 # Discarding every local edit.
 for c in 'git restore -- .' 'git checkout -- .' 'git checkout HEAD -- .' "git restore '.'" \
