@@ -111,6 +111,13 @@ for c in 'git commit -m -n' 'git commit -mn' 'git commit -am "note -n"' 'git com
          'git am p.patch' 'git am -s p.patch' 'git am -3 p.patch' 'git am -C1 p.patch' 'git am -p0 p.patch' 'git am --no-verbose p.patch' 'git am -- -n' \
          'git am -sCn p.patch' 'git am -pn p.patch' 'git am -Sn p.patch' 'git am --directory=-n p.patch'; do t 0 "$wt" "$c"; done
 
+# Redirecting hooks with -c.
+for c in 'git -c core.hooksPath=/dev/null commit -m x' 'git -c core.hookspath=x commit -m x' 'git -c CORE.HOOKSPATH=x commit -m x' \
+         'git -ccore.hooksPath=x commit -m x' 'git -cCore.HooksPath=x commit -m x' 'git -C . -c core.hooksPath=x commit -m x' \
+         'git -c user.name=a -c core.hooksPath=x commit -m x' 'git --config-env=core.hooksPath=V commit -m x'; do t 2 "$wt" "$c"; done
+for c in 'git -c user.name=a commit -m x' 'git -cuser.name=a commit -m x' 'git -c core.hooksPathX=x commit -m x' \
+         'git commit -m "-c core.hooksPath=x"'; do t 0 "$wt" "$c"; done
+
 # Pushes go to origin only.
 for c in 'git push https://github.com/other/r.git feat/x' 'git push git@github.com:other/r.git feat/x' \
          'git push ../other feat/x' 'git push upstream feat/x' 'git push -u upstream feat/x' \
