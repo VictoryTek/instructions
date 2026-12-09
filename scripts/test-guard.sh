@@ -143,6 +143,12 @@ t 2 "$wt" 'gh pr merge -R me/r 6'
 t 2 "$wt" 'gh -R me/r pr merge 6'
 t 2 "$wt" 'gh pr merge --squash 6'
 t 2 "$wt" 'gh pr merge 5 && gh pr merge 6'
+# A push in the same command moves the head, so the merge gate would check the old commit.
+t 2 "$wt" 'git push && gh pr merge 5'
+t 2 "$wt" 'git push; gh pr merge 5'
+t 2 "$wt" "bash -c 'git push && gh pr merge 5'"
+t 0 "$wt" 'gh pr merge 5 && git push'
+t 0 "$wt" 'git push && gh pr merge --help'
 t 2 "$wt" 'gh pr merge -R other/r 5'
 t 2 "$wt" 'gh -Rother/r pr merge 5'
 t 2 "$wt" 'gh pr merge https://github.com/other/r/pull/5'

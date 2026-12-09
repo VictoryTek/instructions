@@ -607,6 +607,7 @@ check_git() {
         a="${a##*:}"; a="${a#refs/}"; a="${a#heads/}"
         is_default "$a" && block "never push to the default branch. Push your feature branch and open a pull request."
       done
+      pushed=1
       check_branch "$d" ;;
     branch)
       for a in "$@"; do
@@ -685,6 +686,8 @@ check_gh() {
   [ "${args[0]} ${args[1]}" = "pr merge" ] || return 0
   # --help prints usage and merges nothing.
   [ -z "$help" ] || return 0
+  # A push earlier in this command moves the head, so the gate below would read the old one.
+  [ -z "$pushed" ] || block "this command pushes, then merges. The new commit has no review or checks yet. Push first, then merge in a separate command."
 
   command -v gh >/dev/null 2>&1 || block "gh is not installed, so the merge gate cannot run."
   local head files n out rc
@@ -849,6 +852,7 @@ walk() {
 
 dir="${cwd:-$PWD}"
 stack=()
+pushed=""
 walk "$cmd"
 exit 0
 ```
