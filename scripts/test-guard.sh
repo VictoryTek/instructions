@@ -103,9 +103,9 @@ for c in 'git restore --staged .' 'git restore -S -- .' 'git restore -- a.c' 'gi
 # Skipping commit hooks.
 for c in 'git commit -n -m x' 'git commit -nm x' 'git commit -an -m x' 'git commit -m x -n' \
          "git commit '--no-verify' -m x" 'git commit --no-veri -m x' 'git commit --no-verif -m x' \
-         'git push --no-veri origin x' 'git merge --no-verif x' 'git rebase --no-veri main'; do t 2 "$wt" "$c"; done
+         'git push --no-veri origin x' 'git merge --no-verif x' 'git rebase --no-veri main' 'git pull --no-verify' 'git pull --no-veri origin main'; do t 2 "$wt" "$c"; done
 for c in 'git commit -m -n' 'git commit -mn' 'git commit -am "note -n"' 'git commit -F -n' \
-         'git commit --message -n' 'git commit -uno -m x' 'git commit -m x -- -n' "git commit -m '--no-veri'" 'git commit --no-verbose -m x'; do t 0 "$wt" "$c"; done
+         'git commit --message -n' 'git commit -uno -m x' 'git commit -m x -- -n' "git commit -m '--no-veri'" 'git commit --no-verbose -m x' 'git pull --no-verbose' 'git pull --verify' 'git pull origin main'; do t 0 "$wt" "$c"; done
 
 # Pushes go to origin only.
 for c in 'git push https://github.com/other/r.git feat/x' 'git push git@github.com:other/r.git feat/x' \
@@ -179,7 +179,7 @@ E' 'cat >n <<-E
 	E' 'git clean -fd' 'git clean -d --force' \
          'git push --force' 'git push -uf origin feat/x' 'git push --force-with-lease origin feat/x' \
          'git push --mirror' 'git push origin --delete x' 'git push --no-verify' \
-         'git merge --no-verify x' 'git rebase --no-verify main' \
+         'git merge --no-verify x' 'git rebase --no-verify main' 'git pull --no-verify' \
          'gh repo delete me/r --yes' 'gh api -X DELETE repos/me/r' 'gh api -XDELETE repos/me/r' \
          'gh api --method=delete repos/me/r' \
          'gh api repos/me/r/branches/main/protection -X PUT' 'gh api repos/me/r/rulesets -f name=x' \
