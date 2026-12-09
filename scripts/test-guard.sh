@@ -339,5 +339,12 @@ t 2 "$wt" "env -C$repo git commit -m x"
 # Checking the piped text does not lose the here-string.
 t 2 "$wt" "echo true | bash <<< 'git reset --hard'"
 
+# --all, ':' and wildcard refspecs push the default branch without naming it.
+for c in 'git push --all origin' 'git push --al origin' 'git push --branches origin' 'git push --b origin' \
+         'git push origin :' 'git push origin +:' "git push origin 'refs/heads/*:refs/heads/*'" \
+         'git push origin refs/heads/*' 'git push origin -- :' 'git push origin refs/heads/mai?' \
+         'git push origin refs/heads/[m]ain'; do t 2 "$wt" "$c"; done
+for c in 'git push --atomic origin feat/x' 'git push origin HEAD:feat/x'; do t 0 "$wt" "$c"; done
+
 [ "$fail" = 0 ] && echo "ok   guard hook tests"
 exit $fail
