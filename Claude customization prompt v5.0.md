@@ -260,7 +260,7 @@ Rules for this step:
 
 ### Step 7b. Create the git guard hook `.claude/hooks/guard-git.sh`
 
-This hook runs before every shell command Claude makes. It blocks force pushes, pushes to the default branch, commits while on the default branch, hard resets, forced cleans, forced branch deletes and switches, `--no-verify`, repository deletion, pushes to any remote or URL other than `origin`, `gh issue`/`gh pr` commands aimed at another repository (on a fork, `gh` aims at upstream unless `-R` names origin), changes to branch rules, and `gh pr merge` unless the review is recorded on the current commit and all checks are green. Commands run through a wrapper (`sudo`, `env`, `timeout`, `xargs`) or given to a shell as text (`bash -c`, `eval`, a heredoc or pipe) are checked too; script files are not. Write the file below exactly as shown, with LF line endings. Do not customize it.
+This hook runs before every shell command Claude makes. It blocks force pushes, pushes to the default branch, commits while on the default branch, hard resets, forced cleans, forced branch deletes and switches, `--no-verify` (also `git am -n`), repository deletion, pushes to any remote or URL other than `origin`, `gh issue`/`gh pr` commands aimed at another repository (on a fork, `gh` aims at upstream unless `-R` names origin), changes to branch rules, and `gh pr merge` unless the review is recorded on the current commit and all checks are green. Commands run through a wrapper (`sudo`, `env`, `timeout`, `xargs`) or given to a shell as text (`bash -c`, `eval`, a heredoc or pipe) are checked too; script files are not. Write the file below exactly as shown, with LF line endings. Do not customize it.
 
 ```bash
 #!/usr/bin/env bash
@@ -545,6 +545,26 @@ check_git() {
     merge|rebase|pull)
       for a in "$@"; do
         case "$a" in --no-veri*) block "do not skip hooks (--no-verify)." ;; esac
+      done ;;
+    am)
+      # -n is --no-verify here too, alone or in a group such as -sn. -C, -p and -S take the rest of the group as a value.
+      local f
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          --) break ;;
+          --no-veri*) block "do not skip hooks (--no-verify)." ;;
+          --*) ;;
+          -*)
+            f="${1#-}"
+            while [ -n "$f" ]; do
+              case "${f:0:1}" in
+                n) block "do not skip hooks (git am -n is --no-verify)." ;;
+                C|p|S) break ;;
+              esac
+              f="${f:1}"
+            done ;;
+        esac
+        shift
       done ;;
     push)
       local names=()
