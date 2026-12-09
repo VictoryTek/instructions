@@ -577,9 +577,14 @@ check_git() {
         shift
       done ;;
     push)
-      local names=()
+      local names=() o
       while [ $# -gt 0 ]; do
-        [[ $1 =~ ^(--(force|mirror|delete|prune)|-[a-np-zA-Z46]*[fd]) ]] \
+        # After --, every word is a repository or refspec, not a flag.
+        [ "$1" = -- ] && { shift; names+=("$@"); break; }
+        # git accepts any unambiguous prefix of a long option: --del, --mirr, --prun.
+        o="${1#--}"; o="${o%%=*}"
+        [[ $1 == --* && ( ( ${#o} -ge 2 && delete == "$o"* ) || mirror == "$o"* || ( ${#o} -ge 3 && prune == "$o"* ) ) ]] && o=force
+        [[ $1 =~ ^(--force|-[a-np-zA-Z46]*[fd]) || $o == force ]] \
           && block "force pushes and remote deletes are not allowed. Push a normal commit to your own branch."
         case "$1" in
           --no-veri*) block "do not skip hooks (--no-verify)." ;;
