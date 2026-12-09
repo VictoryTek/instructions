@@ -72,7 +72,8 @@ for c in 'git branch -d x' 'git branch --delete x' 'git branch -d fix/a-f' \
 for c in 'git switch main && git commit -m x' 'git checkout main; git commit -m x' \
          'git switch main && git push' 'git switch -C main && git commit -m x' \
          'git checkout -B main origin/main && git commit -m x' '(git switch main) && git commit -m x' \
-         'git switch main && git checkout README.md && git commit -m x'; do t 2 "$wt" "$c"; done
+         'git switch main && git checkout README.md && git commit -m x' \
+         'git switch -Cmain && git commit -m x' 'git checkout -Bmain && git commit -m x'; do t 2 "$wt" "$c"; done
 for c in 'git switch main && git pull' 'git switch main && git switch -c feat/y && git commit -m x' \
          'git switch main && git checkout feat/s && git commit -m x' \
          'git checkout main -- a && git commit -m x' 'git switch --detach main && git commit -m x' \
@@ -85,7 +86,8 @@ for c in "git push origin 'HEAD:feat/x'" "git push origin 'feat/main'"; do t 0 "
 
 # Discarding every local edit.
 for c in 'git restore -- .' 'git checkout -- .' 'git checkout HEAD -- .' "git restore '.'" \
-         'git restore --source=HEAD -- .' 'git restore --staged --worktree .' 'git restore -SW .'; do t 2 "$wt" "$c"; done
+         'git restore --source=HEAD -- .' 'git restore --staged --worktree .' 'git restore -SW .' \
+         'git restore -sS -- .'; do t 2 "$wt" "$c"; done
 for c in 'git restore --staged .' 'git restore -S -- .' 'git restore -- a.c' 'git checkout -- ./a.c'; do t 0 "$wt" "$c"; done
 
 # Skipping commit hooks.
