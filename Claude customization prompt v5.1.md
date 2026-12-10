@@ -754,7 +754,8 @@ check_gh() {
       --admin|--admin=*) block "--admin bypasses the merge rules. Not allowed." ;;
       --help|-h) help=1 ;;
       --help=*|-h=*) help="" ;; # a later =false turns help off, so the gate must run
-      --body|--body-file|--subject|--title|--author-email|--match-head-commit|--comment|--reason|-c|--duplicate-of) shift ;;
+      -c|--comment) [ "${args[1]-}" = review ] || shift ;;  # on pr review it takes no value
+      --body|--body-file|--subject|--title|--author-email|--match-head-commit|--reason|--duplicate-of) shift ;;
       --*) ;;
       -?*) short_flags "$1" bFtAc; value_follows && shift ;;
       -*) ;;

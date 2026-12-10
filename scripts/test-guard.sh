@@ -387,6 +387,9 @@ for c in 'gh issue create -R them/r --title t' 'gh pr comment https://github.com
          'gh issue close https://example.com/me/r/issues/1' 'gh pr merge 5 -R me/other --admin'; do t 2 "$wt" "$c"; done
 for c in 'gh pr review 7 --approve -R me/other' 'gh issue delete 7 --yes -R me/other'; do t ask "$wt" "$c"; done
 t 2 "$wt" 'gh pr review 7 --approve -R them/r'
+# On pr review, -c and --comment take no value, so they hide neither a URL nor -R.
+for c in 'gh pr review -b x -c https://github.com/me/other/pull/7' 'gh pr review -b x --comment https://github.com/me/other/pull/7' \
+         'gh pr review 7 -b x -c -R me/other'; do t ask "$wt" "$c"; done
 t 2 "$wt" 'nohup -- git reset --hard'
 t ask "$wt" 'gh issue close 1 -R me/one && gh issue close 2 -R me/two'
 grep -q 'to: me/one me/two' "$tmp/out" || { echo "FAIL guard: the prompt does not list both repositories"; fail=1; }
