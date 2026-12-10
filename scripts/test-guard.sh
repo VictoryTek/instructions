@@ -273,6 +273,12 @@ for c in 'sudo git reset --hard' 'sudo -u root git clean -fd' 'env -i git push -
 for c in 'sudo -u git ls' 'timeout 5 git status' 'command -v git' 'env X=1 git status' \
          'git branch --merged | grep -v main | xargs git branch -d' 'rg -f pat -l | xargs git branch -d'; do t 0 "$wt" "$c"; done
 
+# A quote inside a heredoc body does not hide the command after it.
+t 2 "$wt" "bash <<'E'
+echo don't
+E
+git reset --hard"
+
 # So are commands given to a shell as an argument.
 for c in 'bash -c "git reset --hard"' "sh -ec 'git reset --hard'" 'bash -o pipefail -c "git reset --hard"' \
          '/bin/bash -lc "true; git reset --hard"' "bash -c 'bash -c \"git reset --hard\"'" 'bash -c "git reset --hard >log"' \
