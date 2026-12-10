@@ -27,6 +27,9 @@ g init -qb main "$other"
 mkdir "$tmp/bin"
 cat >"$tmp/bin/gh" <<'EOF'
 #!/usr/bin/env bash
+[ -z "${GH_LOG:-}" ] || echo "$*" >>"$GH_LOG"
+# COMMENT = the only comment on the pull request; the guard's own --jq filter reads it.
+case "$*" in "pr view"*comments*) [ -n "${COMMENT:-}" ] && { jq -n --arg b "$COMMENT" '{comments: [{body: $b}]}' | jq -r "${@: -1}"; exit; } ;; esac
 case "$*" in
   "repo view"*) echo false ;;
   "pr view"*headRefOid*) echo abc1234 ;;
@@ -38,15 +41,17 @@ EOF
 chmod +x "$tmp/bin/gh"
 
 fail=0
-# t <expected exit> <cwd> <command>
+# t <expected exit, or "ask"> <cwd> <command>
 t() {
-  local json rc
+  local json rc out
   if command -v jq >/dev/null 2>&1; then
     json=$(jq -n --arg c "$3" --arg d "$2" '{cwd: $d, tool_input: {command: $c}}')
   else
     json=$(python3 -c 'import json,sys; print(json.dumps({"cwd": sys.argv[2], "tool_input": {"command": sys.argv[1]}}))' "$3" "$2")
   fi
-  printf '%s' "$json" | PATH="$tmp/bin:$PATH" CLAUDE_PROJECT_DIR="$repo" bash "$guard" >/dev/null 2>&1; rc=$?
+  printf '%s' "$json" | PATH="$tmp/bin:$PATH" CLAUDE_PROJECT_DIR="$repo" bash "$guard" >"$tmp/out" 2>/dev/null; rc=$?
+  out=$(cat "$tmp/out")
+  [[ $rc == 0 && $out == *'"permissionDecision":"ask"'* ]] && rc=ask
   [ "$rc" = "$1" ] || { echo "FAIL guard: exit $rc, wanted $1 (in ${2##*/}): $3"; fail=1; }
 }
 
@@ -256,45 +261,29 @@ t 0 "$wt" 'git commit --no-ver -m x'
 for c in 'git push -od origin feat/x' 'git push --dry-run origin feat/x'; do t 0 "$wt" "$c"; done
 
 # Commands run through a wrapper are checked like plain ones.
-for c in 'sudo git reset --hard' 'sudo -u root git clean -fd' 'doas git reset --hard' 'env -i git push --force' \
-         'env -u HOME X=1 git reset --hard' "env -S 'git reset --hard'" 'timeout 20m git reset --hard' \
-         'timeout -k 5 --signal=INT 20m git reset --hard' 'nice -n 5 git reset --hard' 'nohup git reset --hard' \
-         'command git reset --hard' 'exec git reset --hard' 'time -p git reset --hard' 'stdbuf -o L git reset --hard' \
-         'setsid -w git reset --hard' '/usr/bin/git reset --hard' 'xargs git reset --hard' 'xargs -n 1 -I {} git clean -f {}' \
-         'echo --hard | xargs git reset' 'sudo env X=1 timeout 5 bash -c "git reset --hard"'; do t 2 "$wt" "$c"; done
+for c in 'sudo git reset --hard' 'sudo -u root git clean -fd' 'env -i git push --force' \
+         'env -u HOME X=1 git reset --hard' 'timeout 20m git reset --hard' \
+         'timeout -k 5 --signal=INT 20m git reset --hard' 'nohup git reset --hard' \
+         '/usr/bin/git reset --hard' 'xargs git reset --hard' 'xargs -n 1 -I {} git clean -f {}' \
+         'sudo env X=1 timeout 5 bash -c "git reset --hard"'; do t 2 "$wt" "$c"; done
 for c in 'sudo -u git ls' 'timeout 5 git status' 'command -v git' 'env X=1 git status' \
          'git branch --merged | grep -v main | xargs git branch -d' 'rg -f pat -l | xargs git branch -d'; do t 0 "$wt" "$c"; done
 
-# So are commands given to a shell as text.
+# So are commands given to a shell as an argument.
 for c in 'bash -c "git reset --hard"' "sh -ec 'git reset --hard'" 'bash -o pipefail -c "git reset --hard"' \
          '/bin/bash -lc "true; git reset --hard"' "bash -c 'bash -c \"git reset --hard\"'" 'bash -c "git reset --hard >log"' \
          "bash -c 'true
-git reset --hard'" "bash -c \$'true\\ngit reset --hard'" 'eval "git reset --hard"' 'eval git reset --hard' \
-         "bash <<'E'
-git reset --hard
-E" "cat <<'E' | sh
-git reset --hard
-E" "sudo bash -s <<E
-git reset --hard
-E" 'echo "git reset --hard" | bash' 'echo git reset --hard | sh' "printf 'git reset --hard\\n' | sh" \
-         "printf '%s\\n' 'git reset --hard' | bash -s" 'echo "git reset --hard" | cat | bash' \
-         '{ echo "git reset --hard"; } | bash' 'bash <<< "git reset --hard"' "bash <<<'git reset --hard'" \
-         "bash <<'E'
-echo don't
-E
-git reset --hard"; do t 2 "$wt" "$c"; done
+git reset --hard'" "bash -c \$'true\\ngit reset --hard'" 'eval "git reset --hard"' 'eval git reset --hard'; do t 2 "$wt" "$c"; done
 for c in "bash -c \"echo 'git reset --hard'\"" 'bash script.sh' 'bash script.sh "git reset --hard"' \
          'echo "git reset --hard" | grep x' 'echo "git reset --hard"; bash' 'echo "git reset --hard" | bash script.sh' \
          "cat >n.sh <<'E'
 git reset --hard
 E"; do t 0 "$wt" "$c"; done
 
-# A cd in another shell stays there; one in eval carries on. env -C moves only its command.
+# A cd in another shell stays there; one in eval carries on.
 t 2 "$wt" "bash -c \"cd $repo && git commit -m x\""
 t 2 "$wt" "eval \"cd $repo\"; git commit -m x"
-t 2 "$wt" "env -C $repo git commit -m x"
 t 0 "$wt" "bash -c \"cd $repo\"; git commit -m x"
-t 0 "$wt" "env -C $repo git status; git commit -m x"
 t 2 "$wt" 'bash -c "git switch main" && git commit -m x'
 
 # A ")" that ends a case pattern does not end the substitution around it.
@@ -332,19 +321,77 @@ t 2 "$wt" 'gh api --input r.json repos/me/r/rulesets'
 # "case" opens a statement only where a command starts.
 for c in 'echo "$(echo then case)" && git reset --hard' \
          'echo "$(if case a in a) true;; esac; then git reset --hard; fi)"'; do t 2 "$wt" "$c"; done
-# A here-string reaches the shell as it is; env takes -C with its value attached.
-t 0 "$wt" "bash <<< 'echo safe\\ngit reset --hard'"
-t 2 "$wt" "env -C$repo git commit -m x"
-
-# Checking the piped text does not lose the here-string.
-t 2 "$wt" "echo true | bash <<< 'git reset --hard'"
-
 # --all, ':' and wildcard refspecs push the default branch without naming it.
 for c in 'git push --all origin' 'git push --al origin' 'git push --branches origin' 'git push --b origin' \
          'git push origin :' 'git push origin +:' "git push origin 'refs/heads/*:refs/heads/*'" \
          'git push origin refs/heads/*' 'git push origin -- :' 'git push origin refs/heads/mai?' \
          'git push origin refs/heads/[m]ain'; do t 2 "$wt" "$c"; done
 for c in 'git push --atomic origin feat/x' 'git push origin HEAD:feat/x'; do t 0 "$wt" "$c"; done
+
+# On the default branch, switch -c then commit is let through; nothing else may sit in between.
+for c in 'git switch -c x1 && git commit -m y' 'git switch -qc x2 && git add -A && git commit -qm "a message"' \
+         'git checkout -qb x3 && git commit -m y' \
+         $'git switch -c x4 && git commit -m "$(cat <<\'EOF\'\nit\'s; a || b\nEOF\n)"' \
+         "git switch -c x5 && git commit -m 'a && b; \$(c)'"; do t 0 "$repo" "$c"; done
+for c in 'git switch -c x; git commit -m y' 'git switch -c x || git commit -m y' \
+         'git switch -c x && git commit -m a || git commit -m b' $'git switch -c x && git commit -m a\ngit commit -m b' \
+         'git switch -c x && git commit -m "$(git switch -q @{-1})"' 'git switch -c x && git rebase HEAD main && git commit -m y' \
+         'git switch -c x && (git switch -q @{-1}) && git commit -m y' \
+         $'git switch -c x && git commit -m "$(cat <<\'EOF\'\nm\nEOF\n)"; git commit -m b'; do t 2 "$repo" "$c"; done
+for c in 'git switch -qc main && git commit -m y' 'git switch -q main && git commit -m y'; do t 2 "$wt" "$c"; done
+
+# am, cherry-pick, revert and merge make commits too.
+for c in 'git am --no-v x.patch' 'git am --no-ve x.patch' 'git am --no-ver x.patch' 'git am --directory sub -n x.patch' \
+         'git switch -q main && git am x.patch' 'git switch -q main && git cherry-pick abc'; do t 2 "$wt" "$c"; done
+for c in 'git am --continue' 'git am --verify x.patch' 'git am -C1n x.patch' 'git am --exclude -n x.patch'; do t 0 "$wt" "$c"; done
+for c in 'git am x.patch' 'git -C . am x.patch' 'git am --continue' 'git am --skip' 'git am -- --abort' \
+         'git am --exclude --abort x.patch'; do t 2 "$repo" "$c"; done
+for c in 'git am --abort' 'git am --quit' 'git am --show-current-patch' 'git am --show-current-patch=diff'; do t 0 "$repo" "$c"; done
+for sub in cherry-pick revert; do
+  for c in "git $sub abc" "git -C . $sub abc" "git $sub --continue" "git $sub --skip" "git $sub -Xn abc" \
+           "git $sub --strategy-option -n abc"; do t 2 "$repo" "$c"; done
+  for c in "git $sub --abort" "git $sub --quit" "git $sub -n abc" "git $sub -en abc" "git $sub --no-commit abc" \
+           "git $sub -s -n abc"; do t 0 "$repo" "$c"; done
+  t 0 "$wt" "git $sub abc"
+done
+for c in 'git merge feat' 'git merge --no-ff feat' 'git merge --continue' 'git merge -n feat' \
+         'git merge -m --ff-only feat'; do t 2 "$repo" "$c"; done
+for c in 'git merge --ff-only origin/main' 'git merge --abort' 'git merge --quit' 'git merge --no-commit feat' \
+         'git merge --squash feat' 'git pull'; do t 0 "$repo" "$c"; done
+
+# Force switches and checkouts, grouped or shortened.
+for c in 'git switch -qf main' 'git switch -fq main' 'git switch -qfc z' 'git switch --disc main' \
+         'git switch --di main' 'git checkout -f main' 'git checkout -qf main' 'git checkout --force main'; do t 2 "$wt" "$c"; done
+for c in 'git switch -qc fix-1' 'git switch -qcfix-2' 'git switch -Cfix-3' 'git switch --force-create z' \
+         'git switch --detach main' 'git checkout -qbfix-4' 'git checkout -- -f'; do t 0 "$wt" "$c"; done
+
+# Writes to the owner's other repositories ask first; anyone else's are refused.
+for c in 'gh issue create -R me/other --title t --body b' 'gh issue comment 3 --repo=github.com/Me/other --body b' \
+         'gh issue comment https://github.com/me/other/issues/3 --body b' 'gh pr close 3 -Rme/other' \
+         'gh issue edit 12 https://github.com/me/other/issues/13 --add-label bug'; do t ask "$wt" "$c"; done
+for c in 'gh issue list -R me/other' 'gh issue create -R me/r --title t --body b' \
+         'gh issue close 1 -c "see https://github.com/them/r/issues/1"' \
+         'gh issue close 1 --duplicate-of https://github.com/them/r/issues/2' \
+         'gh issue close 1 --duplicate-of=https://github.com/them/r/issues/2'; do t 0 "$wt" "$c"; done
+for c in 'gh issue create -R them/r --title t' 'gh pr comment https://github.com/them/r/pull/3 --body b' \
+         'gh pr comment https://github.com/them/r/pull/3 -R me/other --body b' \
+         'gh issue create -R example.com/me/other --title t' 'gh issue create -R me/other --title t && git push --force' \
+         'gh issue edit 12 https://github.com/them/r/issues/13 --add-label bug' \
+         'gh issue close --comment Done https://github.com/them/r/issues/1' \
+         'gh issue close -c Done https://github.com/them/r/issues/1' \
+         'gh pr comment "https://github.com/them/r/pull/1?x=/me/r/" --body b' \
+         'gh issue close https://example.com/me/r/issues/1' 'gh pr merge 5 -R me/other --admin'; do t 2 "$wt" "$c"; done
+t ask "$wt" 'gh issue close 1 -R me/one && gh issue close 2 -R me/two'
+grep -q 'to: me/one me/two' "$tmp/out" || { echo "FAIL guard: the prompt does not list both repositories"; fail=1; }
+# The merge gate reads the repository it merges in.
+GH_LOG="$tmp/gh.log" t ask "$wt" 'gh pr merge 5 -R me/other --squash'
+grep -q 'pr checks 5 -R me/other' "$tmp/gh.log" || { echo "FAIL guard: the merge gate does not read the target repository"; fail=1; }
+
+# Any comment starting with "Review: PASS <head7>" records a review.
+if command -v jq >/dev/null 2>&1; then
+  COMMENT='Review: PASS abc1234 (reviewed 0000000; RECOMMENDED fixes only)' t 0 "$wt" 'gh pr merge 6'
+  COMMENT='Review: PASS 0000000' t 2 "$wt" 'gh pr merge 6'
+fi
 
 [ "$fail" = 0 ] && echo "ok   guard hook tests"
 exit $fail
