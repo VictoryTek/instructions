@@ -756,7 +756,7 @@ check_gh() {
       --help=*|-h=*) help="" ;; # a later =false turns help off, so the gate must run
       --body|--body-file|--subject|--title|--author-email|--match-head-commit|--comment|--reason|-c|--duplicate-of) shift ;;
       --*) ;;
-      -*[bFtAc]) shift ;;
+      -?*) short_flags "$1" bFtAc; value_follows && shift ;;
       -*) ;;
       *\>|*\<) shift ;;
       *\>*|*\<*) ;;
@@ -766,7 +766,7 @@ check_gh() {
   done
   [ "${args[0]-} ${args[1]-}" = "repo delete" ] && block "deleting a repository is not allowed."
   [ "${args[0]-}" = api ] && check_api "${all[@]}"
-  [[ "${args[0]-}" =~ ^(pr|issue)$ && "${args[1]-}" =~ ^(create|comment|edit|close|reopen|merge|ready)$ ]] || return 0
+  [[ "${args[0]-}" =~ ^(pr|issue)$ && "${args[1]-}" =~ ^(create|comment|edit|close|reopen|merge|ready|review|delete)$ ]] || return 0
   local sel="${args[2]-}" target="" named="" url="" a
   if [ -n "$repo" ]; then
     target="${repo#https://}"; target="${target#github.com/}"
@@ -853,7 +853,7 @@ run() {
       sudo) skip_opts aCDghpRrtTUu "--user --group --host --prompt --chdir --chroot --role --type --other-user --close-from --command-timeout" "$@" ;;
       env) skip_opts auCS "--argv0 --unset --chdir" "$@" ;;
       timeout) skip_opts ks "--kill-after --signal" "$@"; rest=("${rest[@]:1}") ;;
-      nohup) rest=("$@") ;;
+      nohup) skip_opts "" "" "$@" ;;
       xargs) skip_opts adEILnPs "--arg-file --delimiter --max-args --max-procs --max-chars" "$@" ;;
       eval) walk "$*"; break ;;
       bash|sh|zsh|dash|ksh|mksh|ash) run_shell "$@"; break ;;

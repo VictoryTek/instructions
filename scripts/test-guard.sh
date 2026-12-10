@@ -162,6 +162,10 @@ FILES=fail      t 2 "$wt" 'gh pr merge 6'
 FILES=''        t 2 "$wt" 'gh pr merge 6'
 FILES='a.md'    t 0 "$wt" 'gh pr merge 6'
 
+# A value glued to a short flag does not take the next word, here the PR number.
+t 0 "$wt" 'gh pr merge -btext 5 --squash'
+t 0 "$wt" 'gh pr merge -sb "a note" 5'
+
 # --auto can merge at once, so it needs green checks like any merge.
 t 0 "$wt" 'gh pr merge 5 --auto'
 for c in 'gh pr merge 5' 'gh pr merge 5 --auto' 'gh pr merge --auto=true 5'; do
@@ -381,6 +385,9 @@ for c in 'gh issue create -R them/r --title t' 'gh pr comment https://github.com
          'gh issue close -c Done https://github.com/them/r/issues/1' \
          'gh pr comment "https://github.com/them/r/pull/1?x=/me/r/" --body b' \
          'gh issue close https://example.com/me/r/issues/1' 'gh pr merge 5 -R me/other --admin'; do t 2 "$wt" "$c"; done
+for c in 'gh pr review 7 --approve -R me/other' 'gh issue delete 7 --yes -R me/other'; do t ask "$wt" "$c"; done
+t 2 "$wt" 'gh pr review 7 --approve -R them/r'
+t 2 "$wt" 'nohup -- git reset --hard'
 t ask "$wt" 'gh issue close 1 -R me/one && gh issue close 2 -R me/two'
 grep -q 'to: me/one me/two' "$tmp/out" || { echo "FAIL guard: the prompt does not list both repositories"; fail=1; }
 # The merge gate reads the repository it merges in.
