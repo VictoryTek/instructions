@@ -4,7 +4,6 @@
   "permissions": {
     "allow": [
       "Bash(bash scripts/check.sh:*)",
-      "Bash(bash scripts/test-guard.sh:*)",
       "Bash(git status:*)",
       "Bash(git log:*)",
       "Bash(git diff:*)",
